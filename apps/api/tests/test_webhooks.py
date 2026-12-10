@@ -50,7 +50,8 @@ def _settings(**overrides: Any) -> Settings:
         "web_url": "https://app.chowkidar.test",
     }
     values.update(overrides)
-    return Settings.model_construct(**{**Settings().model_dump(), **values})
+    base = Settings(_env_file=None).model_dump()  # pyright: ignore[reportCallIssue]
+    return Settings.model_construct(**{**base, **values})
 
 
 class Recorder:
