@@ -145,6 +145,23 @@ class Settings(BaseSettings):
         "Chowkidar/0.1 (compliance-risk pilot; +https://github.com/A7reus/Chowkidar)"
     )
 
+    # RSS / Atom connector. RSS_FEED_URLS (comma-separated) replaces the feed
+    # list stored on the seeded source; leave empty to use the seeded feeds.
+    rss_feed_urls: str = ""
+    rss_max_items_per_feed: int = Field(default=5, ge=1, le=50)
+    rss_max_bytes: int = Field(default=2 * 1024 * 1024, ge=10_000, le=20 * 1024 * 1024)
+
+    # Bulk import: supplier registry (CSV/XLSX) and document upload
+    # (PDF/TXT/Markdown/HTML). Files are parsed in memory and never written
+    # to disk; only extracted text and provenance are stored.
+    supplier_import_max_bytes: int = Field(default=1024 * 1024, ge=1024, le=20 * 1024 * 1024)
+    supplier_import_max_rows: int = Field(default=1000, ge=1, le=10_000)
+    document_upload_max_bytes: int = Field(
+        default=10 * 1024 * 1024, ge=1024, le=50 * 1024 * 1024
+    )
+    document_upload_max_pages: int = Field(default=200, ge=1, le=2000)
+    document_upload_max_chars: int = Field(default=100_000, ge=1000, le=2_000_000)
+
     # Third-party MCP server Chowkidar consumes as a client: the official
     # Fetch reference server (`mcp-server-fetch`), spawned over stdio. Off by
     # default because it makes outbound HTTP requests.

@@ -13,6 +13,7 @@ import type {
   AuditVerify,
   AuthConfig,
   DashboardSummary,
+  DocumentUploadResponse,
   EvalSummary,
   GraphData,
   GraphRAGResponse,
@@ -35,6 +36,7 @@ import type {
   SourceHealth,
   SourceSyncResponse,
   Supplier,
+  SupplierImportReport,
   WebhookStatus,
   WebhookTestResponse,
   WarehouseInsights,
@@ -119,6 +121,64 @@ export function useSources() {
     queryFn: () => apiFetch<Source[]>("/api/v1/sources"),
     ...queryOptions,
   });
+}
+
+export interface DocumentUploadInput {
+  file: File;
+  title?: string;
+  jurisdiction?: string;
+  runPipeline?: boolean;
+}
+
+export function useUploadDocument() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file, title, jurisdiction, runPipeline }: DocumentUploadInput) => {
+      const form = new FormData();
+      form.append("file", file);
+      if (title) form.append("title", title);
+      if (jurisdiction) form.append("jurisdiction", jurisdiction);
+      if (runPipeline) form.append("run_pipeline", "true");
+      return apiFetch<DocumentUploadResponse>("/api/v1/sources/uploads", {
+        method: "POST",
+        body: form,
+      });
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.sources });
+      void client.invalidateQueries({ queryKey: queryKeys.dashboard });
+      void client.invalidateQueries({ queryKey: ["signals"] });
+      void client.invalidateQueries({ queryKey: ["risks"] });
+      void client.invalidateQueries({ queryKey: ["audit"] });
+    },
+  });
+}
+
+export function useImportSuppliers() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file, dryRun }: { file: File; dryRun: boolean }) => {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("dry_run", dryRun ? "true" : "false");
+      return apiFetch<SupplierImportReport>("/api/v1/suppliers/import", {
+        method: "POST",
+        body: form,
+      });
+    },
+    onSuccess: (report) => {
+      if (!report.dry_run) void client.invalidateQueries({ queryKey: queryKeys.suppliers });
+      void client.invalidateQueries({ queryKey: ["audit"] });
+    },
+  });
+}
+
+export async function downloadSupplierTemplate() {
+  const file = await apiDownload(
+    "/api/v1/suppliers/import/template",
+    "chowkidar-suppliers-template.csv",
+  );
+  downloadBlob(file.blob, file.filename);
 }
 
 export function useSyncSource() {

@@ -54,6 +54,14 @@ async def meta() -> dict:
             "connector": "federal_register",
             "mode": settings.data_mode if live_capable else "fixture",
         },
+        {
+            "key": "trade_feeds",
+            "name": "Trade & labour RSS/Atom feeds",
+            "role": "signals",
+            "jurisdiction": "GLOBAL",
+            "connector": "rss",
+            "mode": settings.data_mode if live_capable else "fixture",
+        },
     ]
     return {
         "app": settings.app_name,
@@ -73,7 +81,8 @@ async def meta() -> dict:
         ],
         "streams": streams,
         "capabilities": [
-            "Live GDELT and Federal Register ingestion with fixture fallback",
+            "Live GDELT, Federal Register and RSS/Atom feed ingestion with fixture fallback",
+            "Supplier-registry import (CSV/XLSX) and document upload (PDF/TXT/MD/HTML)",
             "Evidence-first risk extraction and scoring",
             "Conditional LangGraph evidence-repair loop",
             "Automated remediation drafting",

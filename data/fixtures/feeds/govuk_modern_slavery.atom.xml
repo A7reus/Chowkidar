@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xml:lang="en-US" xmlns="http://www.w3.org/2005/Atom">
+  <id>tag:www.gov.uk,2005:/search/news-and-communications</id>
+  <link rel="alternate" type="text/html" href="https://www.gov.uk"/>
+  <link rel="self" type="application/atom+xml" href="https://www.gov.uk/search/news-and-communications.atom?keywords=%22modern+slavery%22"/>
+  <title>News and communications</title>
+  <updated>2026-11-26T15:07:00+00:00</updated>
+  <author>
+    <name>HM Government</name>
+  </author>
+  <entry>
+    <id>tag:www.gov.uk,2005:/government/news/how-the-government-has-gripped-the-migration-system-in-6-charts</id>
+    <updated>2026-11-26T15:07:00+00:00</updated>
+    <link rel="alternate" type="text/html" href="https://www.gov.uk/government/news/how-the-government-has-gripped-the-migration-system-in-6-charts"/>
+    <title>How the government has gripped the migration system in 6 charts</title>
+    <summary type="html">Six charts showing the government’s progress over 2 years in reducing migration, small boat crossings and asylum pressures, while increasing returns.</summary>
+  </entry>
+  <entry>
+    <id>tag:www.gov.uk,2005:/government/news/home-secretarys-landmark-immigration-reforms-clear-latest-hurdle</id>
+    <updated>2026-11-18T12:41:46+00:00</updated>
+    <link rel="alternate" type="text/html" href="https://www.gov.uk/government/news/home-secretarys-landmark-immigration-reforms-clear-latest-hurdle"/>
+    <title>Home Secretary's landmark immigration reforms clear latest hurdle</title>
+    <summary type="html">The Immigration and Asylum Bill has passed its third reading in the House of Commons.</summary>
+  </entry>
+  <entry>
+    <id>tag:www.gov.uk,2005:/government/speeches/tackling-human-trafficking-through-cross-border-digital-and-financial-co-operation-uk-statement-to-the-osce</id>
+    <updated>2026-10-22T11:15:00+01:00</updated>
+    <link rel="alternate" type="text/html" href="https://www.gov.uk/government/speeches/tackling-human-trafficking-through-cross-border-digital-and-financial-co-operation-uk-statement-to-the-osce"/>
+    <title>Tackling human trafficking through cross-border, digital and financial co-operation: UK statement to the OSCE</title>
+    <summary type="html">UK Chargé d’Affaires, Deputy Ambassador James Ford warns that human trafficking fuels organised crime and increasingly converges with cybercrime and financial crime. The UK calls for victim-centred responses, stronger digita…</summary>
+  </entry>
+  <entry>
+    <id>tag:www.gov.uk,2005:/government/news/modern-slavery-decision-backlog-cleared</id>
+    <updated>2026-10-12T11:59:52+01:00</updated>
+    <link rel="alternate" type="text/html" href="https://www.gov.uk/government/news/modern-slavery-decision-backlog-cleared"/>
+    <title>Modern slavery decision backlog cleared</title>
+    <summary type="html">The government has eliminated the backlog of &lt;mark&gt;modern&lt;/mark&gt; &lt;mark&gt;slavery&lt;/mark&gt; cases awaiting a final decision, giving victims certainty sooner and supporting timely removals.</summary>
+  </entry>
+</feed>
