@@ -41,8 +41,12 @@ LOCAL_ROLE_FOR_PURPOSE = {
 _THINK_RE = re.compile(r"<think>(.*?)</think>", flags=re.DOTALL | re.IGNORECASE)
 
 
+def is_llamacpp_model(model: str) -> bool:
+    return model.startswith("llamacpp/")
+
+
 def is_local_model(model: str) -> bool:
-    return model.startswith(("ollama/", "ollama_chat/"))
+    return model.startswith(("ollama/", "ollama_chat/")) or is_llamacpp_model(model)
 
 
 def split_reasoning(text: str) -> tuple[str, str]:
@@ -84,7 +88,7 @@ class LLMClient:
     @classmethod
     def _cooldown_key(cls, model: str) -> str:
         # Local models cool down individually: a model that is not pulled must
-        # not block the other models served by the same Ollama runtime.
+        # not block the other models served by the same local runtime.
         return model if is_local_model(model) else cls._provider(model)
 
     def _is_cooling(self, model: str) -> bool:
@@ -100,16 +104,27 @@ class LLMClient:
         self._cooldown_until.pop(self._cooldown_key(model), None)
 
     def local_model_for_purpose(self, purpose: str) -> str:
+        if not self.settings.ollama_enabled and self.settings.llamacpp_enabled:
+            # llama-server serves one model, so every role uses it.
+            return self.settings.llamacpp_model_name
         role = LOCAL_ROLE_FOR_PURPOSE.get(purpose, "extraction")
         return self.settings.ollama_role_models[role]
 
     def local_models(self) -> list[str]:
-        """Distinct local models in routing order: default first, then per-role."""
+        """Distinct local models in routing order.
+
+        Ollama's default model first, then its per-role models, then the
+        llama.cpp model when that runtime is enabled.
+        """
         models = [self.settings.ollama_model, *self.settings.ollama_role_models.values()]
+        if self.settings.llamacpp_enabled:
+            models.append(self.settings.llamacpp_model_name)
         return list(dict.fromkeys(m for m in models if m))
 
     def is_configured(self, model: str) -> bool:
         """A provider is only worth trying when it has a key or is a local runtime."""
+        if is_llamacpp_model(model):
+            return self.settings.llamacpp_enabled
         if is_local_model(model):
             return self.settings.ollama_enabled
         if self.settings.llm_local_only:
@@ -118,7 +133,7 @@ class LLMClient:
 
     def model_for_purpose(self, purpose: str) -> str:
         if self.settings.llm_local_only or (
-            self.settings.llm_prefer_local and self.settings.ollama_enabled
+            self.settings.llm_prefer_local and self.settings.local_runtime_enabled
         ):
             return self.local_model_for_purpose(purpose)
         if purpose in {"classification", "triage"}:
@@ -140,6 +155,13 @@ class LLMClient:
             for model in dict.fromkeys(models)
             if model != primary and self.is_configured(model)
         ]
+
+    @staticmethod
+    def _litellm_model(model: str) -> str:
+        """llama-server speaks the OpenAI API, so LiteLLM routes it as ``openai/``."""
+        if is_llamacpp_model(model):
+            return "openai/" + model.removeprefix("llamacpp/")
+        return model
 
     def api_key_for(self, model: str) -> str | None:
         if model.startswith("gemini/"):
@@ -179,7 +201,7 @@ class LLMClient:
 
                 started = time.perf_counter()
                 kwargs: dict[str, Any] = {
-                    "model": model,
+                    "model": self._litellm_model(model),
                     "messages": [
                         {"role": "system", "content": system},
                         {"role": "user", "content": safe_user},
@@ -192,7 +214,11 @@ class LLMClient:
                 api_key = self.api_key_for(model)
                 if api_key:
                     kwargs["api_key"] = api_key
-                if is_local_model(model):
+                if is_llamacpp_model(model):
+                    kwargs["api_base"] = self.settings.llamacpp_base_url
+                    # llama-server only checks a key when started with --api-key.
+                    kwargs["api_key"] = "sk-no-key-required"
+                elif is_local_model(model):
                     kwargs["api_base"] = self.settings.ollama_base_url
                 response = await acompletion(**kwargs)
                 latency_ms = int((time.perf_counter() - started) * 1000)

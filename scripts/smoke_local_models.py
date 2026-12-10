@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke-test and benchmark the local Ollama model suite.
+"""Smoke-test and benchmark the local model suite (Ollama or llama.cpp).
 
 Runs one fixed compliance-extraction prompt against every model in the suite,
 checks that each answers with valid JSON in the expected shape, and writes a
@@ -8,6 +8,11 @@ Markdown benchmark log. Standard library only, so it runs with a plain
 
     python3 scripts/smoke_local_models.py
     python3 scripts/smoke_local_models.py --models qwen2.5:3b,gemma2:2b --runs 3
+    python3 scripts/smoke_local_models.py --runtime llamacpp --models qwen2.5-3b-instruct
+
+With ``--runtime llamacpp`` the script talks to llama.cpp's OpenAI-compatible
+``llama-server`` (default ``http://127.0.0.1:8080``); model names are the
+server's ``--alias``.
 
 Exit code is 0 only when every model passed. A model counts as "run" for the
 submission only if it passed here and the log is committed.
@@ -187,23 +192,88 @@ def run_once(base_url: str, model: str, timeout: float) -> RunResult:
     return result
 
 
-def benchmark(base_url: str, models: list[str], runs: int, timeout: float) -> list[ModelReport]:
+def llamacpp_models(base_url: str, timeout: float) -> set[str]:
+    listing = _request(base_url, "/v1/models", None, timeout)
+    return {m.get("id", "") for m in listing.get("data", [])}
+
+
+def llamacpp_version(base_url: str, timeout: float) -> str:
     try:
-        installed = installed_models(base_url, timeout)
+        props = _request(base_url, "/props", None, timeout)
+    except (urllib.error.URLError, OSError, ValueError):
+        return "unknown"
+    return str(props.get("build_info") or "unknown")
+
+
+def run_once_llamacpp(base_url: str, model: str, timeout: float) -> RunResult:
+    body = {
+        "model": model,
+        "temperature": 0.1,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": USER_PROMPT},
+        ],
+    }
+    started = time.perf_counter()
+    try:
+        response = _request(base_url, "/v1/chat/completions", body, timeout)
     except (urllib.error.URLError, OSError, ValueError) as exc:
-        raise SystemExit(
-            f"Cannot reach Ollama at {base_url} ({exc}). Start it with `ollama serve`."
-        ) from exc
+        return RunResult(
+            latency_ms=int((time.perf_counter() - started) * 1000),
+            error=f"{type(exc).__name__}: {exc}",
+        )
+    latency_ms = int((time.perf_counter() - started) * 1000)
+    choices = response.get("choices") or [{}]
+    message = choices[0].get("message") or {}
+    answer, reasoning = split_reasoning(message.get("content") or "")
+    usage = response.get("usage") or {}
+    timings = response.get("timings") or {}
+    result = RunResult(
+        latency_ms=latency_ms,
+        prompt_tokens=int(usage.get("prompt_tokens") or 0),
+        completion_tokens=int(usage.get("completion_tokens") or 0),
+        eval_seconds=float(timings.get("predicted_ms") or 0) / 1000,
+        reasoning_chars=len(reasoning),
+    )
+    try:
+        parsed = json.loads(answer)
+    except json.JSONDecodeError as exc:
+        result.error = f"invalid JSON: {exc.msg}"
+        return result
+    result.json_valid = True
+    result.schema_valid = validate(parsed)
+    if not result.schema_valid:
+        result.error = "JSON missing required keys or values"
+    return result
+
+
+def benchmark(
+    base_url: str, models: list[str], runs: int, timeout: float, runtime: str = "ollama"
+) -> list[ModelReport]:
+    llamacpp = runtime == "llamacpp"
+    try:
+        installed = (
+            llamacpp_models(base_url, timeout) if llamacpp else installed_models(base_url, timeout)
+        )
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        hint = "Start llama-server." if llamacpp else "Start it with `ollama serve`."
+        name = "llama.cpp" if llamacpp else "Ollama"
+        raise SystemExit(f"Cannot reach {name} at {base_url} ({exc}). {hint}") from exc
     reports: list[ModelReport] = []
     for model in models:
-        if not _tag_matches(model, installed):
+        if llamacpp and model not in installed:
+            reports.append(ModelReport(model, installed=False, error="not served by llama-server"))
+            continue
+        if not llamacpp and not _tag_matches(model, installed):
             reports.append(
                 ModelReport(model, installed=False, error=f"not pulled (ollama pull {model})")
             )
             continue
         report = ModelReport(model, installed=True)
+        runner = run_once_llamacpp if llamacpp else run_once
         for _ in range(runs):
-            report.runs.append(run_once(base_url, model, timeout))
+            report.runs.append(runner(base_url, model, timeout))
         reports.append(report)
     return reports
 
@@ -212,14 +282,21 @@ def _median(values: list[float]) -> float:
     return statistics.median(values) if values else 0.0
 
 
-def render_markdown(reports: list[ModelReport], *, base_url: str, version: str, runs: int) -> str:
+def render_markdown(
+    reports: list[ModelReport],
+    *,
+    base_url: str,
+    version: str,
+    runs: int,
+    runtime: str = "ollama",
+) -> str:
     now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     passed = sum(r.passed for r in reports)
     lines = [
         "# Local model smoke benchmark",
         "",
         f"- Date: {now}",
-        f"- Ollama: {version} at `{base_url}`",
+        f"- {'llama.cpp' if runtime == 'llamacpp' else 'Ollama'}: {version} at `{base_url}`",
         f"- Host: {platform.system()} {platform.machine()}, Python {platform.python_version()}",
         f"- Runs per model: {runs}; prompt: fixed compliance extraction (JSON mode)",
         f"- Result: **{passed}/{len(reports)} models passed**",
@@ -260,8 +337,12 @@ def render_markdown(reports: list[ModelReport], *, base_url: str, version: str, 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     env_suite = os.environ.get("OLLAMA_MODEL_SUITE", "")
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--runtime", choices=["ollama", "llamacpp"], default="ollama")
     parser.add_argument(
-        "--base-url", default=os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
+        "--base-url",
+        default=None,
+        help="Runtime URL (default: OLLAMA_BASE_URL or http://localhost:11434; "
+        "llama.cpp: http://127.0.0.1:8080)",
     )
     parser.add_argument(
         "--models",
@@ -281,20 +362,29 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    models = [normalise(m) for m in args.models.split(",") if m.strip()]
-    reports = benchmark(args.base_url, models, max(1, args.runs), args.timeout)
+    llamacpp = args.runtime == "llamacpp"
+    base_url = args.base_url or (
+        "http://127.0.0.1:8080"
+        if llamacpp
+        else os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
+    )
+    models = [
+        m.strip().removeprefix("llamacpp/") if llamacpp else normalise(m)
+        for m in args.models.split(",")
+        if m.strip()
+    ]
+    reports = benchmark(base_url, models, max(1, args.runs), args.timeout, args.runtime)
+    version = (
+        llamacpp_version(base_url, args.timeout)
+        if llamacpp
+        else ollama_version(base_url, args.timeout)
+    )
     markdown = render_markdown(
-        reports,
-        base_url=args.base_url,
-        version=ollama_version(args.base_url, args.timeout),
-        runs=max(1, args.runs),
+        reports, base_url=base_url, version=version, runs=max(1, args.runs), runtime=args.runtime
     )
-    out = args.out or (
-        REPO_ROOT
-        / "docs"
-        / "benchmarks"
-        / f"local_models_{datetime.now(UTC).strftime('%Y%m%d_%H%M')}.md"
-    )
+    stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M")
+    prefix = "local_models_llamacpp_" if llamacpp else "local_models_"
+    out = args.out or (REPO_ROOT / "docs" / "benchmarks" / f"{prefix}{stamp}.md")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(markdown, encoding="utf-8")
     print(markdown)

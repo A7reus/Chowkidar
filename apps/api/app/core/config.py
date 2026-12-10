@@ -102,6 +102,12 @@ class Settings(BaseSettings):
         "ollama/qwen2.5:3b,ollama/llama3.2:3b,ollama/deepseek-r1:1.5b,ollama/gemma2:2b"
     )
     ollama_enabled: bool = False
+    # Second local runtime: llama.cpp's OpenAI-compatible ``llama-server``.
+    # Model ids use the ``llamacpp/<alias>`` form; the alias is the name the
+    # server was started with (``--alias``).
+    llamacpp_enabled: bool = False
+    llamacpp_base_url: str = "http://127.0.0.1:8080/v1"
+    llamacpp_model: str = "llamacpp/qwen2.5-3b-instruct"
     llm_prefer_local: bool = False
     llm_local_only: bool = False
     llm_timeout_seconds: int = 25
@@ -167,8 +173,10 @@ class Settings(BaseSettings):
             raise ValueError("AUTH_MODE must be 'dev' or 'supabase'")
         if self.llm_mode not in {"mock", "live", "hybrid"}:
             raise ValueError("LLM_MODE must be 'mock', 'live', or 'hybrid'")
-        if self.llm_local_only and not self.ollama_enabled:
-            raise ValueError("OLLAMA_ENABLED must be true when LLM_LOCAL_ONLY=true")
+        if self.llm_local_only and not self.local_runtime_enabled:
+            raise ValueError(
+                "OLLAMA_ENABLED or LLAMACPP_ENABLED must be true when LLM_LOCAL_ONLY=true"
+            )
         if self.data_mode not in {"fixture", "live", "hybrid"}:
             raise ValueError("DATA_MODE must be 'fixture', 'live', or 'hybrid'")
         if self.embedding_mode not in {"mock", "live", "api"}:
@@ -213,6 +221,24 @@ class Settings(BaseSettings):
         }
 
     @property
+    def llamacpp_model_name(self) -> str:
+        """Normalise the llama.cpp model id to the ``llamacpp/<alias>`` form."""
+        model = self.llamacpp_model.strip()
+        return model if model.startswith("llamacpp/") else f"llamacpp/{model}"
+
+    @property
+    def local_runtime_enabled(self) -> bool:
+        return self.ollama_enabled or self.llamacpp_enabled
+
+    @property
+    def local_runtimes(self) -> list[str]:
+        return [
+            name
+            for name, enabled in (("ollama", self.ollama_enabled), ("llama.cpp", self.llamacpp_enabled))
+            if enabled
+        ]
+
+    @property
     def demo_enabled(self) -> bool:
         """Demo access only exists in the dev auth adapter with demo mode on."""
         return self.auth_mode == "dev" and self.demo_mode
@@ -227,8 +253,8 @@ class Settings(BaseSettings):
         if self.llm_mode == "mock":
             return False
         if self.llm_local_only:
-            return bool(self.ollama_enabled)
-        return bool(self.gemini_api_key or self.groq_api_key or self.ollama_enabled)
+            return self.local_runtime_enabled
+        return bool(self.gemini_api_key or self.groq_api_key or self.local_runtime_enabled)
 
     @property
     def embedding_api_key(self) -> str:

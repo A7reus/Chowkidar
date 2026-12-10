@@ -64,3 +64,4 @@ apps/web/public/workbox-*.js
 
 # Netlify CLI local state
 .netlify/
+submission_form_plan.md

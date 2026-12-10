@@ -130,7 +130,7 @@ deployment needs a shared store. Clients receive `429` with `Retry-After`.
 `/healthz` exposes `llm_mode` and `llm_live_ready`; `llm_live_ready` is true only
 when the mode is `live` or `hybrid` and at least one provider is usable: a Gemini
 or Groq key, or `OLLAMA_ENABLED=true`. With `LLM_LOCAL_ONLY=true`, only Ollama
-counts. Providers without a key (or Ollama while disabled) are skipped instead of
+counts. `LLAMACPP_ENABLED=true` also makes the live path ready (see below). Providers without a key (or a local runtime while disabled) are skipped instead of
 being tried and failing.
 
 | Variable                          | Required             | Purpose                                       |
@@ -147,7 +147,10 @@ being tried and failing.
 | `OLLAMA_MODEL_SUITE`              | no                   | Comma-separated local suite shown in `/api/v1/meta` and smoke-tested |
 | `OLLAMA_ENABLED`                  | no                   | `true` adds Ollama to the chain; default `false` |
 | `LLM_PREFER_LOCAL`                | no                   | `true` tries Ollama first; configured cloud providers remain fallback |
-| `LLM_LOCAL_ONLY`                  | no                   | `true` allows only Ollama and requires `OLLAMA_ENABLED=true` |
+| `LLAMACPP_ENABLED`                | no                   | `true` adds llama.cpp's `llama-server` as a second local runtime; default `false` |
+| `LLAMACPP_BASE_URL`               | no                   | OpenAI-compatible endpoint; default `http://127.0.0.1:8080/v1` |
+| `LLAMACPP_MODEL`                  | no                   | `llamacpp/<alias>` matching the server's `--alias`; default `llamacpp/qwen2.5-3b-instruct` |
+| `LLM_LOCAL_ONLY`                  | no                   | `true` allows only local runtimes and requires `OLLAMA_ENABLED` or `LLAMACPP_ENABLED` |
 | `LLM_TIMEOUT_SECONDS`             | no                   | Per-provider timeout; default `25`            |
 | `LLM_PROVIDER_COOLDOWN_SECONDS`   | no                   | Cooldown after a provider failure; default `90` |
 
@@ -223,6 +226,35 @@ OLLAMA_TRIAGE_MODEL=ollama/gemma2:2b
 | `verification`, `report` | reasoning | `deepseek-r1:1.5b` (`<think>` blocks are stripped before JSON parsing; length kept in `metadata.reasoning_chars`) |
 | `rationale`, `classification` | triage | `gemma2:2b` |
 | default / fallback | - | `qwen2.5:3b` |
+
+### llama.cpp (second local runtime)
+
+`llama-server` from [llama.cpp](https://github.com/ggml-org/llama.cpp) exposes an
+OpenAI-compatible API. Chowkidar routes `llamacpp/<alias>` models through
+LiteLLM's `openai/` provider with `LLAMACPP_BASE_URL`, so the same prompts,
+JSON mode, PII redaction, cooldowns and verifier apply. llama-server serves one
+model, so with Ollama disabled every agent role uses it; with both runtimes on,
+it is the last local fallback after the Ollama suite.
+
+Ollama already stores GGUF files, so the same weights can be served by both:
+
+```bash
+# Prebuilt binaries: https://github.com/ggml-org/llama.cpp/releases (…-bin-ubuntu-x64.tar.gz)
+llama-server -m <path-to-qwen2.5-3b-instruct.gguf> --alias qwen2.5-3b-instruct \
+  --host 127.0.0.1 --port 8089 -c 8192 --jinja
+make test-llamacpp LLAMACPP_URL=http://127.0.0.1:8089   # writes docs/benchmarks/local_models_llamacpp_<date>.md
+```
+
+```dotenv
+LLM_MODE=hybrid
+LLAMACPP_ENABLED=true
+LLAMACPP_BASE_URL=http://127.0.0.1:8089/v1
+LLAMACPP_MODEL=llamacpp/qwen2.5-3b-instruct
+LLM_LOCAL_ONLY=true
+```
+
+`/api/v1/meta` reports `llm_local_runtimes` (`ollama`, `llama.cpp`). As with Ollama,
+the runtime counts as run only once its benchmark log is committed.
 
 `/api/v1/meta` also reports `llm_local_models` (the configured suite) and
 `llm_local_routing` (role to model). These show configuration only. A model
