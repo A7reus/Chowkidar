@@ -1218,6 +1218,23 @@ export interface components {
             nodes: components["schemas"]["GraphNode"][];
             /** Edges */
             edges: components["schemas"]["GraphEdge"][];
+            /**
+             * Backend
+             * @description Store that actually served this graph.
+             * @default postgres
+             * @enum {string}
+             */
+            backend: "postgres" | "neo4j";
+            /**
+             * Backend Note
+             * @description Why Postgres served the graph although GRAPH_BACKEND=neo4j (neo4j_not_configured, neo4j_unreachable, neo4j_error, projection_empty).
+             */
+            backend_note?: string | null;
+            /**
+             * Projection Synced At
+             * @description When the Neo4j projection was last synced (Neo4j only).
+             */
+            projection_synced_at?: string | null;
         };
         /** GraphRAGEdge */
         GraphRAGEdge: {
@@ -1330,6 +1347,18 @@ export interface components {
             traversal_summary: string;
             /** Hops */
             hops: number;
+            /**
+             * Graph Backend
+             * @description Store that actually ran the multi-hop traversal.
+             * @default postgres
+             * @enum {string}
+             */
+            graph_backend: "postgres" | "neo4j";
+            /**
+             * Graph Backend Note
+             * @description Why Postgres ran the traversal although GRAPH_BACKEND=neo4j (neo4j_not_configured, neo4j_unreachable, neo4j_error, projection_stale).
+             */
+            graph_backend_note?: string | null;
         };
         /**
          * GraphRAGSearchResult
