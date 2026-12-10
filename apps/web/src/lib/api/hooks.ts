@@ -37,6 +37,9 @@ import type {
   SourceSyncResponse,
   Supplier,
   SupplierImportReport,
+  WebhookStatus,
+  WebhookTestResponse,
+  WarehouseInsights,
   WorkspaceMeta,
 } from "@/lib/api/types";
 import { downloadBlob } from "@/lib/utils";
@@ -73,6 +76,8 @@ export const queryKeys = {
   search: (q: string) => ["search", q] as const,
   graphSearch: (q: string) => ["search", "graph", q] as const,
   pipelineRuns: ["pipeline", "runs"] as const,
+  webhookStatus: ["webhooks", "status"] as const,
+  warehouseInsights: ["warehouse", "insights"] as const,
 };
 
 export function useAuthConfig() {
@@ -257,6 +262,8 @@ export function useRisks(filters: RiskFilters) {
           verification_status: filters.verification_status,
           supplier_id: filters.supplier_id,
           category: filters.category,
+          severity: filters.severity,
+          likelihood: filters.likelihood,
           q: filters.q,
           sort: filters.sort ?? "score",
           limit: filters.limit ?? 50,
@@ -553,4 +560,33 @@ export function useRunPipeline() {
 export function useSourceHealth(): SourceHealth[] {
   const dashboard = useDashboard();
   return dashboard.data?.source_health ?? [];
+}
+
+export function useWebhookStatus(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.webhookStatus,
+    queryFn: () => apiFetch<WebhookStatus>("/api/v1/webhooks/status"),
+    enabled,
+    ...queryOptions,
+  });
+}
+
+export function useSendTestWebhook() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<WebhookTestResponse>("/api/v1/webhooks/test", { method: "POST" }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.auditVerify });
+      void client.invalidateQueries({ queryKey: ["audit"] });
+    },
+  });
+}
+
+export function useWarehouseInsights() {
+  return useQuery({
+    queryKey: queryKeys.warehouseInsights,
+    queryFn: () => apiFetch<WarehouseInsights>("/api/v1/warehouse/insights"),
+    ...queryOptions,
+  });
 }

@@ -1,5 +1,6 @@
 {
-  "name": "Chowkidar — stream sync",
+  "id": "ChowkidarSync001",
+  "name": "Chowkidar: sync live sources and run pipeline",
   "nodes": [
     {
       "parameters": {
@@ -12,22 +13,38 @@
           ]
         }
       },
-      "id": "schedule-bd-bank",
+      "id": "6f1c1a52-0c39-4c2e-9d0a-3c1d2b6a0001",
       "name": "Every 6 hours",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [-220, -120]
+      "position": [-660, -100]
+    },
+    {
+      "parameters": {},
+      "id": "6f1c1a52-0c39-4c2e-9d0a-3c1d2b6a0002",
+      "name": "Run now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-660, 100]
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "={{$env.CHOWKIDAR_API_URL}}/api/v1/sources/bd_bank/sync",
+        "url": "={{ $env.CHOWKIDAR_API_URL }}/api/v1/internal/sources",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "live_only",
+              "value": "true"
+            }
+          ]
+        },
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "X-Internal-Key",
-              "value": "={{$env.CHOWKIDAR_INTERNAL_KEY}}"
+              "value": "={{ $env.CHOWKIDAR_INTERNAL_KEY }}"
             }
           ]
         },
@@ -35,83 +52,138 @@
           "timeout": 30000
         }
       },
-      "id": "sync-bd-bank",
-      "name": "Sync Bangladesh Bank",
+      "id": "6f1c1a52-0c39-4c2e-9d0a-3c1d2b6a0003",
+      "name": "List live sources",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [40, -120]
-    },
-    {
-      "parameters": {
-        "rule": {
-          "interval": [
-            {
-              "field": "hours",
-              "hoursInterval": 24
-            }
-          ]
-        }
-      },
-      "id": "schedule-eu",
-      "name": "Daily",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.2,
-      "position": [-220, 100]
+      "position": [-420, 0]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "={{$env.CHOWKIDAR_API_URL}}/api/v1/sources/eu_eurlex/sync",
+        "url": "={{ $env.CHOWKIDAR_API_URL }}/api/v1/internal/sources/{{ $json.slug }}/sync",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "X-Internal-Key",
-              "value": "={{$env.CHOWKIDAR_INTERNAL_KEY}}"
+              "value": "={{ $env.CHOWKIDAR_INTERNAL_KEY }}"
             }
           ]
         },
         "options": {
-          "timeout": 30000
+          "timeout": 120000
         }
       },
-      "id": "sync-eu",
-      "name": "Sync EU regulatory",
+      "id": "6f1c1a52-0c39-4c2e-9d0a-3c1d2b6a0004",
+      "name": "Sync source",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [40, 100]
+      "position": [-180, 0],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CHOWKIDAR_API_URL }}/api/v1/internal/pipeline/run",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $env.CHOWKIDAR_INTERNAL_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ mode: $env.CHOWKIDAR_PIPELINE_MODE || 'mock' }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "6f1c1a52-0c39-4c2e-9d0a-3c1d2b6a0005",
+      "name": "Run pipeline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [60, 0],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "a7d2a1f0-5b1e-4a43-8c11-notify000001",
+              "leftValue": "={{ $env.N8N_NOTIFY_WEBHOOK_URL || '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6f1c1a52-0c39-4c2e-9d0a-3c1d2b6a0006",
+      "name": "Notify configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [300, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.N8N_NOTIFY_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: '[Chowkidar via n8n] ' + $json.message + ' (trace ' + $json.run.trace_id + ')' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "6f1c1a52-0c39-4c2e-9d0a-3c1d2b6a0007",
+      "name": "Notify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [540, -100],
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
     "Every 6 hours": {
-      "main": [
-        [
-          {
-            "node": "Sync Bangladesh Bank",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
+      "main": [[{ "node": "List live sources", "type": "main", "index": 0 }]]
     },
-    "Daily": {
-      "main": [
-        [
-          {
-            "node": "Sync EU regulatory",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
+    "Run now": {
+      "main": [[{ "node": "List live sources", "type": "main", "index": 0 }]]
+    },
+    "List live sources": {
+      "main": [[{ "node": "Sync source", "type": "main", "index": 0 }]]
+    },
+    "Sync source": {
+      "main": [[{ "node": "Run pipeline", "type": "main", "index": 0 }]]
+    },
+    "Run pipeline": {
+      "main": [[{ "node": "Notify configured?", "type": "main", "index": 0 }]]
+    },
+    "Notify configured?": {
+      "main": [[{ "node": "Notify", "type": "main", "index": 0 }], []]
     }
   },
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "saveManualExecutions": true
   },
   "active": false,
   "pinData": {},
-  "versionId": "1",
   "meta": {
     "templateCredsSetupCompleted": true
   },

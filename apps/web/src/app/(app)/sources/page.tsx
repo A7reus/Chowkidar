@@ -327,7 +327,7 @@ export default function SourcesPage() {
           </div>
           <div className="mt-4 space-y-3">
             {[
-              { step: "01", title: "Schedule", body: "An in-process APScheduler job runs when ENABLE_SCHEDULER=true. n8n remains an optional integration, not the pilot path." },
+              { step: "01", title: "Schedule", body: "An in-process APScheduler job runs when ENABLE_SCHEDULER=true. A self-hosted n8n workflow (infra/n8n) can trigger the same sync and pipeline through the key-protected internal API." },
               { step: "02", title: "Fetch & normalize", body: "GDELT, the US Federal Register and RSS/Atom feeds have live connectors. Hybrid mode falls back to fixture replay and labels the run Fallback. Uploaded PDF/TXT/Markdown/HTML documents become signals too." },
               { step: "03", title: "Parse & chunk", body: "Connector text is normalized, chunked with source context, and embedded for citation retrieval. Docling is optional." },
               { step: "04", title: "Agent pipeline", body: "LangGraph extracts, maps, scores, drafts remediation, verifies, and runs one bounded evidence-repair loop when needed." },

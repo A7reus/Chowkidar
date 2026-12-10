@@ -8,9 +8,10 @@ import {
   Search,
   ShieldCheck,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
@@ -140,14 +141,36 @@ function RiskMobileCard({ risk }: { risk: RiskListItem }) {
 }
 
 export default function RisksPage() {
+  // useSearchParams needs a Suspense boundary for the static build.
+  return (
+    <React.Suspense fallback={<PageSkeleton cards={0} />}>
+      <RisksView />
+    </React.Suspense>
+  );
+}
+
+const SEVERITY_VALUES = ["critical", "high", "medium", "low"];
+const LIKELIHOOD_VALUES = ["rare", "unlikely", "possible", "likely"];
+
+function RisksView() {
   const t = useTranslations("risks");
+  const ti = useTranslations("insights");
   const common = useTranslations("common");
+  const router = useRouter();
+  const params = useSearchParams();
+  // Heat-map and treemap deep links: /risks?severity=high&likelihood=possible, /risks?supplier=<id>
+  const severityParam = params.get("severity");
+  const likelihoodParam = params.get("likelihood");
+  const severity =
+    severityParam && SEVERITY_VALUES.includes(severityParam) ? severityParam : undefined;
+  const likelihood =
+    likelihoodParam && LIKELIHOOD_VALUES.includes(likelihoodParam) ? likelihoodParam : undefined;
   const [search, setSearch] = React.useState("");
   const deferredSearch = React.useDeferredValue(search);
   const [priority, setPriority] = React.useState("all");
   const [status, setStatus] = React.useState("all");
   const [verification, setVerification] = React.useState("all");
-  const [supplier, setSupplier] = React.useState("all");
+  const [supplier, setSupplier] = React.useState(params.get("supplier") ?? "all");
   const [sort, setSort] = React.useState("score");
   const suppliers = useSuppliers();
 
@@ -157,6 +180,8 @@ export default function RisksPage() {
     status: status === "all" ? undefined : status,
     verification_status: verification === "all" ? undefined : verification,
     supplier_id: supplier === "all" ? undefined : supplier,
+    severity,
+    likelihood,
     sort,
     limit: 100,
   };
@@ -169,6 +194,15 @@ export default function RisksPage() {
     setVerification("all");
     setSupplier("all");
     setSort("score");
+    if (params.toString()) router.replace("/risks");
+  };
+
+  const clearCell = () => {
+    const next = new URLSearchParams(params.toString());
+    next.delete("severity");
+    next.delete("likelihood");
+    const query = next.toString();
+    router.replace(query ? `/risks?${query}` : "/risks");
   };
 
   const activeFilterCount = [
@@ -177,6 +211,7 @@ export default function RisksPage() {
     verification !== "all",
     supplier !== "all",
     search.trim().length > 0,
+    Boolean(severity || likelihood),
   ].filter(Boolean).length;
 
   const counts = risks.data?.counts_by_priority ?? {};
@@ -244,6 +279,23 @@ export default function RisksPage() {
             </button>
           );
         })}
+        {severity || likelihood ? (
+          <span className="flex h-8 items-center gap-2 rounded-lg border border-accent/30 bg-accent/10 pl-3 pr-1 text-[11px] font-medium text-teal-200">
+            {ti("filteredBy", {
+              severity: severity ? ti(`severity_${severity}`) : "—",
+              likelihood: likelihood ? ti(`likelihood_${likelihood}`) : "—",
+            })}
+            <button
+              type="button"
+              onClick={clearCell}
+              aria-label={ti("clearCell")}
+              title={ti("clearCell")}
+              className="flex size-6 items-center justify-center rounded-md hover:bg-accent/15"
+            >
+              <X className="size-3.5" />
+            </button>
+          </span>
+        ) : null}
         <span className="ml-auto hidden text-[10px] text-muted-2 sm:block">
           {t("newNote")}
         </span>

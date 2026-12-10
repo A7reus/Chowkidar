@@ -24,6 +24,12 @@ def _project_root() -> Path:
 
 ROOT_DIR = _project_root()
 
+# Values shipped in examples; treated as "unset" so a copied example never
+# opens the internal automation routes.
+INTERNAL_KEY_PLACEHOLDERS = frozenset(
+    {"change-me-internal", "replace-with-a-random-internal-key", "change-me"}
+)
+
 
 def _ollama_name(model: str) -> str:
     """Normalise a local model id to LiteLLM's ``ollama/<tag>`` form."""
@@ -102,6 +108,12 @@ class Settings(BaseSettings):
         "ollama/qwen2.5:3b,ollama/llama3.2:3b,ollama/deepseek-r1:1.5b,ollama/gemma2:2b"
     )
     ollama_enabled: bool = False
+    # Second local runtime: llama.cpp's OpenAI-compatible ``llama-server``.
+    # Model ids use the ``llamacpp/<alias>`` form; the alias is the name the
+    # server was started with (``--alias``).
+    llamacpp_enabled: bool = False
+    llamacpp_base_url: str = "http://127.0.0.1:8080/v1"
+    llamacpp_model: str = "llamacpp/qwen2.5-3b-instruct"
     llm_prefer_local: bool = False
     llm_local_only: bool = False
     llm_timeout_seconds: int = 25
@@ -112,11 +124,20 @@ class Settings(BaseSettings):
     neo4j_password: str = "chowkidar-dev"
     neo4j_database: str = "neo4j"
 
-    internal_api_key: str = "change-me-internal"
+    # Machine-to-machine key for /api/v1/internal/* (n8n and other automation).
+    # Empty, or one of the documented placeholders, disables those routes (404).
+    internal_api_key: str = ""
     enable_scheduler: bool = False
     scheduler_interval_minutes: int = 60
     scheduler_run_on_start: bool = False
     n8n_api_url: str = "http://localhost:5678"
+
+    # Outbound webhooks. Off unless WEBHOOK_URLS is set (comma-separated).
+    # WEBHOOK_SECRET signs every delivery with HMAC-SHA256 (see docs/AUTOMATION.md).
+    webhook_urls: str = ""
+    webhook_secret: str = ""
+    webhook_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
+    webhook_max_attempts: int = Field(default=3, ge=1, le=5)
 
     live_connector_timeout_seconds: int = 25
     live_connector_max_records: int = 10
@@ -184,8 +205,10 @@ class Settings(BaseSettings):
             raise ValueError("AUTH_MODE must be 'dev' or 'supabase'")
         if self.llm_mode not in {"mock", "live", "hybrid"}:
             raise ValueError("LLM_MODE must be 'mock', 'live', or 'hybrid'")
-        if self.llm_local_only and not self.ollama_enabled:
-            raise ValueError("OLLAMA_ENABLED must be true when LLM_LOCAL_ONLY=true")
+        if self.llm_local_only and not self.local_runtime_enabled:
+            raise ValueError(
+                "OLLAMA_ENABLED or LLAMACPP_ENABLED must be true when LLM_LOCAL_ONLY=true"
+            )
         if self.data_mode not in {"fixture", "live", "hybrid"}:
             raise ValueError("DATA_MODE must be 'fixture', 'live', or 'hybrid'")
         if self.embedding_mode not in {"mock", "live", "api"}:
@@ -216,6 +239,24 @@ class Settings(BaseSettings):
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     @property
+    def webhook_url_list(self) -> list[str]:
+        return [url.strip() for url in self.webhook_urls.split(",") if url.strip()]
+
+    @property
+    def webhooks_enabled(self) -> bool:
+        return bool(self.webhook_url_list)
+
+    @property
+    def internal_api_enabled(self) -> bool:
+        """The internal automation routes exist only with a real, non-placeholder key."""
+        key = self.internal_api_key.strip()
+        return bool(key) and key not in INTERNAL_KEY_PLACEHOLDERS
+
+    @property
+    def is_local_dev(self) -> bool:
+        return self.app_env.lower() in {"development", "dev", "local", "test"}
+
+    @property
     def ollama_model_suite_list(self) -> list[str]:
         return [_ollama_name(m) for m in self.ollama_model_suite.split(",") if m.strip()]
 
@@ -228,6 +269,24 @@ class Settings(BaseSettings):
             "reasoning": _ollama_name(self.ollama_reasoning_model) or default,
             "triage": _ollama_name(self.ollama_triage_model) or default,
         }
+
+    @property
+    def llamacpp_model_name(self) -> str:
+        """Normalise the llama.cpp model id to the ``llamacpp/<alias>`` form."""
+        model = self.llamacpp_model.strip()
+        return model if model.startswith("llamacpp/") else f"llamacpp/{model}"
+
+    @property
+    def local_runtime_enabled(self) -> bool:
+        return self.ollama_enabled or self.llamacpp_enabled
+
+    @property
+    def local_runtimes(self) -> list[str]:
+        return [
+            name
+            for name, enabled in (("ollama", self.ollama_enabled), ("llama.cpp", self.llamacpp_enabled))
+            if enabled
+        ]
 
     @property
     def demo_enabled(self) -> bool:
@@ -244,8 +303,8 @@ class Settings(BaseSettings):
         if self.llm_mode == "mock":
             return False
         if self.llm_local_only:
-            return bool(self.ollama_enabled)
-        return bool(self.gemini_api_key or self.groq_api_key or self.ollama_enabled)
+            return self.local_runtime_enabled
+        return bool(self.gemini_api_key or self.groq_api_key or self.local_runtime_enabled)
 
     @property
     def embedding_api_key(self) -> str:

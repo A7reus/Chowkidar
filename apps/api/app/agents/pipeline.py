@@ -33,6 +33,7 @@ from app.db.models import (
     RiskEvidence,
     Signal,
 )
+from app.services import webhooks
 from app.services.scoring import score_risk
 
 
@@ -716,6 +717,15 @@ class PipelineRunner:
                             "mode": self.mode,
                             "demo": True,
                         },
+                    )
+                    webhooks.risk_created(
+                        self.session,
+                        risk_id=str(risk.id),
+                        title=risk.title,
+                        priority=risk.priority,
+                        score=risk.score,
+                        verification_status=risk.verification_status,
+                        trace_id=state.get("trace_id"),
                     )
                     persisted.append(str(risk.id))
                     action_count += len(risk_data.get("actions", []))

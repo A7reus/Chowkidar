@@ -95,7 +95,8 @@ async def meta() -> dict:
         ),
         "llm_mode": settings.llm_mode,
         "llm_live_ready": settings.llm_live_ready,
-        "llm_local_enabled": settings.ollama_enabled,
+        "llm_local_enabled": settings.local_runtime_enabled,
+        "llm_local_runtimes": settings.local_runtimes,
         "llm_prefer_local": settings.llm_prefer_local,
         "llm_local_only": settings.llm_local_only,
         # Models this build is wired for; a model only counts as "run" once

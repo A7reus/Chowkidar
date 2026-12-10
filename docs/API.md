@@ -123,6 +123,36 @@ unless noted.
 | `GET` | `/api/v1/reports/{id}` | any | Report metadata |
 | `GET` | `/api/v1/reports/{id}/download` | any | JSON metadata/download descriptor |
 | `GET` | `/api/v1/reports/{id}/file` | any | Authenticated bytes; ETag, checksum, `no-store` |
+| `GET` | `/api/v1/webhooks/status` | admin | Whether outbound webhooks are on, redacted targets (scheme, host, fingerprint), signing state |
+| `POST` | `/api/v1/webhooks/test` | admin | Send one signed `webhook.test` event to every target and return each outcome (single attempt); rate-limited |
+
+### Automation endpoints (`/api/v1/internal/*`)
+
+Machine-to-machine routes for n8n or any scheduler. They do **not** accept a
+bearer token. They authenticate with an `X-Internal-Key` header that is compared
+in constant time to `INTERNAL_API_KEY`. While that key is empty or one of the
+example placeholders, every route returns `404`, so they are off by default.
+A missing or wrong key returns `401`. Each route is rate-limited like the other
+mutations and runs the same service code as the analyst routes. Audit events are
+written with the actor `automation` (`automation@chowkidar.local`).
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/api/v1/internal/sources?live_only=true` | Sources by **slug** (`stream_key`, for example `us_federal_register`), connector and last sync mode |
+| `POST` | `/api/v1/internal/sources/{slug}/sync` | Same behaviour as `POST /sources/{id}/sync`, but addressed by slug; `502` on a hard live failure |
+| `POST` | `/api/v1/internal/pipeline/run` | Optional body `{"mode": "mock" \| "live", "source_slugs": [...]}`; default `mock` over all new signals |
+
+```bash
+curl -X POST -H "X-Internal-Key: $INTERNAL_API_KEY" \
+  http://localhost:8000/api/v1/internal/sources/us_federal_register/sync
+```
+
+### Outbound webhooks
+
+With `WEBHOOK_URLS` set, the API POSTs JSON for `risk.created` (critical and
+high priority only), `approval.decided` and `pipeline.completed`. Delivery runs
+in a background task after the database commit. Payload, signature header and
+receiver verification are documented in [`AUTOMATION.md`](AUTOMATION.md#outbound-webhooks).
 
 ---
 

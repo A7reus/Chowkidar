@@ -130,7 +130,7 @@ deployment needs a shared store. Clients receive `429` with `Retry-After`.
 `/healthz` exposes `llm_mode` and `llm_live_ready`; `llm_live_ready` is true only
 when the mode is `live` or `hybrid` and at least one provider is usable: a Gemini
 or Groq key, or `OLLAMA_ENABLED=true`. With `LLM_LOCAL_ONLY=true`, only Ollama
-counts. Providers without a key (or Ollama while disabled) are skipped instead of
+counts. `LLAMACPP_ENABLED=true` also makes the live path ready (see below). Providers without a key (or a local runtime while disabled) are skipped instead of
 being tried and failing.
 
 | Variable                          | Required             | Purpose                                       |
@@ -147,7 +147,10 @@ being tried and failing.
 | `OLLAMA_MODEL_SUITE`              | no                   | Comma-separated local suite shown in `/api/v1/meta` and smoke-tested |
 | `OLLAMA_ENABLED`                  | no                   | `true` adds Ollama to the chain; default `false` |
 | `LLM_PREFER_LOCAL`                | no                   | `true` tries Ollama first; configured cloud providers remain fallback |
-| `LLM_LOCAL_ONLY`                  | no                   | `true` allows only Ollama and requires `OLLAMA_ENABLED=true` |
+| `LLAMACPP_ENABLED`                | no                   | `true` adds llama.cpp's `llama-server` as a second local runtime; default `false` |
+| `LLAMACPP_BASE_URL`               | no                   | OpenAI-compatible endpoint; default `http://127.0.0.1:8080/v1` |
+| `LLAMACPP_MODEL`                  | no                   | `llamacpp/<alias>` matching the server's `--alias`; default `llamacpp/qwen2.5-3b-instruct` |
+| `LLM_LOCAL_ONLY`                  | no                   | `true` allows only local runtimes and requires `OLLAMA_ENABLED` or `LLAMACPP_ENABLED` |
 | `LLM_TIMEOUT_SECONDS`             | no                   | Per-provider timeout; default `25`            |
 | `LLM_PROVIDER_COOLDOWN_SECONDS`   | no                   | Cooldown after a provider failure; default `90` |
 
@@ -224,6 +227,35 @@ OLLAMA_TRIAGE_MODEL=ollama/gemma2:2b
 | `rationale`, `classification` | triage | `gemma2:2b` |
 | default / fallback | - | `qwen2.5:3b` |
 
+### llama.cpp (second local runtime)
+
+`llama-server` from [llama.cpp](https://github.com/ggml-org/llama.cpp) exposes an
+OpenAI-compatible API. Chowkidar routes `llamacpp/<alias>` models through
+LiteLLM's `openai/` provider with `LLAMACPP_BASE_URL`, so the same prompts,
+JSON mode, PII redaction, cooldowns and verifier apply. llama-server serves one
+model, so with Ollama disabled every agent role uses it; with both runtimes on,
+it is the last local fallback after the Ollama suite.
+
+Ollama already stores GGUF files, so the same weights can be served by both:
+
+```bash
+# Prebuilt binaries: https://github.com/ggml-org/llama.cpp/releases (…-bin-ubuntu-x64.tar.gz)
+llama-server -m <path-to-qwen2.5-3b-instruct.gguf> --alias qwen2.5-3b-instruct \
+  --host 127.0.0.1 --port 8089 -c 8192 --jinja
+make test-llamacpp LLAMACPP_URL=http://127.0.0.1:8089   # writes docs/benchmarks/local_models_llamacpp_<date>.md
+```
+
+```dotenv
+LLM_MODE=hybrid
+LLAMACPP_ENABLED=true
+LLAMACPP_BASE_URL=http://127.0.0.1:8089/v1
+LLAMACPP_MODEL=llamacpp/qwen2.5-3b-instruct
+LLM_LOCAL_ONLY=true
+```
+
+`/api/v1/meta` reports `llm_local_runtimes` (`ollama`, `llama.cpp`). As with Ollama,
+the runtime counts as run only once its benchmark log is committed.
+
 `/api/v1/meta` also reports `llm_local_models` (the configured suite) and
 `llm_local_routing` (role to model). These show configuration only. A model
 counts as run only when `make test-local-models` passed for it and the log in
@@ -280,8 +312,10 @@ RSS feed entries skip the per-document LLM chunk context
 keeps a feed sync from spending the free-tier model quota. Uploaded documents
 still get one context call per document.
 
-The scheduler is the supported ingestion path. n8n remains optional and is not
-the pilot path. With `SCHEDULER_RUN_ON_START=false`, omit `next_run_time`
+The in-process scheduler is the default ingestion path and needs no extra
+infrastructure. A self-hosted n8n workflow can drive the same sync and pipeline
+services through the internal API instead; see [`AUTOMATION.md`](AUTOMATION.md).
+The hosted pilot does not run n8n. With `SCHEDULER_RUN_ON_START=false`, omit `next_run_time`
 entirely so the interval trigger arms normally; an explicit `None` pauses the
 job. Use `scheduler_next_run_at` in `/healthz` or `/api/v1/meta` to confirm the
 job is armed.
@@ -293,7 +327,12 @@ None of these are needed for the demo:
 | Variables | Status |
 |---|---|
 | `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` | Compose service only; the current graph endpoint reads Postgres |
-| `INTERNAL_API_KEY`, `N8N_API_URL` | Optional n8n integration; not the pilot path |
+| `INTERNAL_API_KEY` | Enables `/api/v1/internal/*` for automation (n8n). Empty or the example placeholder keeps the routes disabled (`404`). Compared in constant time against `X-Internal-Key` |
+| `N8N_API_URL` | Reserved; the API does not call n8n |
+| `N8N_CHOWKIDAR_API_URL`, `N8N_PIPELINE_MODE`, `N8N_NOTIFY_WEBHOOK_URL` | Compose and Makefile only: where the n8n container reaches the API (default `http://host.docker.internal:8000`), the pipeline mode the workflow requests (default `mock`), and an optional URL the workflow posts its summary to |
+| `WEBHOOK_URLS` | Comma-separated outbound webhook targets. Empty means off. `https` only, with no private, link-local or reserved addresses; `http` and loopback are accepted only when `APP_ENV=development` |
+| `WEBHOOK_SECRET` | HMAC-SHA256 signing key for `X-Chowkidar-Signature`. Strongly recommended; without it deliveries are unsigned |
+| `WEBHOOK_TIMEOUT_SECONDS`, `WEBHOOK_MAX_ATTEMPTS` | Per-attempt timeout (default 5 s, max 30) and attempts including the first (default 3, max 5) |
 | `ENABLE_SCHEDULER`, `SCHEDULER_INTERVAL_MINUTES`, `SCHEDULER_RUN_ON_START` | In-process scheduler; the supported ingestion path |
 | `SENTRY_DSN` | Optional API error reporting |
 | `POSTHOG_KEY`, `POSTHOG_HOST` | Reserved; no current web/API client |
