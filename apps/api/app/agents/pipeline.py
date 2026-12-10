@@ -12,8 +12,14 @@ from sqlalchemy.orm import selectinload
 
 from app.agents.llm import LLMUnavailable, get_llm_client
 from app.agents.mock import extract_mock, map_mock, remediation_mock
-from app.agents.prompts import EXTRACTION_SYSTEM, PROMPT_VERSION, RATIONALE_SYSTEM
+from app.agents.prompts import (
+    EXTRACTION_SYSTEM,
+    PROMPT_VERSION,
+    RATIONALE_SYSTEM,
+    TRIAGE_SYSTEM,
+)
 from app.agents.schemas import ExtractedObligation
+from app.agents.triage import TriageResult, build_profile, triage_rules
 from app.agents.verifier import verify_risk, verify_risk_live
 from app.core.audit import record_audit
 from app.core.auth import UserContext
@@ -34,6 +40,7 @@ class PipelineState(TypedDict, total=False):
     source_ids: list[str] | None
     mode: str
     signals: list[dict[str, Any]]
+    triage: list[dict[str, Any]]
     extracted: list[dict[str, Any]]
     mapped: list[dict[str, Any]]
     scored: list[dict[str, Any]]
@@ -184,6 +191,7 @@ class PipelineRunner:
     def _build_graph(self):
         graph = StateGraph(PipelineState)
         graph.add_node("ingest", self._ingest)
+        graph.add_node("triage", self._triage)
         graph.add_node("extract", self._extract)
         graph.add_node("map", self._map)
         graph.add_node("score", self._score)
@@ -192,7 +200,8 @@ class PipelineRunner:
         graph.add_node("repair", self._repair)
         graph.add_node("persist", self._persist)
         graph.set_entry_point("ingest")
-        graph.add_edge("ingest", "extract")
+        graph.add_edge("ingest", "triage")
+        graph.add_edge("triage", "extract")
         graph.add_edge("extract", "map")
         graph.add_edge("map", "score")
         graph.add_edge("score", "remediate")
@@ -264,13 +273,90 @@ class PipelineRunner:
                 "metadata": signal.extra or {},
                 "status": signal.status,
                 "has_obligation": signal.id in existing,
+                "triage": (signal.extra or {}).get("triage"),
             }
             for signal in signals
         ]
         return {"signals": payload}
 
+    async def _triage(self, state: PipelineState) -> dict[str, Any]:
+        """Gate candidate signals on relevance to the company before extraction."""
+        signals = state.get("signals", [])
+        errors = list(state.get("errors", []))
+        candidates = [
+            signal
+            for signal in signals
+            if not signal["has_obligation"] and signal.get("triage") is None
+        ]
+        if not candidates:
+            return {"triage": []}
+        profile = await build_profile(self.session)
+        if profile is None:
+            return {"triage": []}
+        decisions: list[dict[str, Any]] = []
+        for signal in candidates:
+            result = triage_rules(signal, profile)
+            if result.borderline and self.mode == "live" and self.llm.live_enabled:
+                try:
+                    result = await self._live_triage(signal, profile.describe(), result)
+                except (LLMUnavailable, ValueError) as exc:
+                    result.method = "rules_fallback"
+                    errors.append(f"Live triage fallback for {signal['external_id']}: {exc}")
+            metadata = result.as_metadata()
+            signal["triage"] = metadata
+            row = await self.session.get(Signal, uuid.UUID(signal["id"]))
+            if row is not None:
+                row.extra = {**(row.extra or {}), "triage": metadata}
+                if not result.relevant:
+                    row.status = "not_applicable"
+            decisions.append({"signal_id": signal["id"], "title": signal["title"], **metadata})
+        await self.session.flush()
+        dismissed = sum(1 for item in decisions if not item["relevant"])
+        if dismissed:
+            await record_audit(
+                self.session,
+                actor=self.actor,
+                action="pipeline.triage",
+                entity_type="pipeline",
+                entity_id=state.get("trace_id") or "pipeline",
+                payload={
+                    "screened": len(decisions),
+                    "not_applicable": dismissed,
+                    "trace_id": state.get("trace_id"),
+                },
+            )
+        return {"signals": signals, "triage": decisions, "errors": errors}
+
+    async def _live_triage(
+        self, signal: dict[str, Any], profile_text: str, rules: TriageResult
+    ) -> TriageResult:
+        user = (
+            f"{profile_text}\n\n"
+            f"Signal title: {signal['title']}\n"
+            f"Source: {signal['source_name']} ({signal['jurisdiction']})\n"
+            f"Summary: {signal['summary'][:1500]}\n\n"
+            f"Rule-based relevance score: {rules.score:.1f} ({'; '.join(rules.reasons)})"
+        )
+        parsed, _result = await self.llm.complete_json(
+            system=TRIAGE_SYSTEM, user=user, purpose="triage"
+        )
+        if "relevant" not in parsed:
+            raise ValueError("triage response missing 'relevant'")
+        reason = str(parsed.get("reason") or "").strip() or "model decision"
+        return TriageResult(
+            relevant=bool(parsed["relevant"]),
+            score=rules.score,
+            reasons=[*rules.reasons, f"model: {reason}"],
+            method="llm",
+            borderline=True,
+        )
+
     async def _extract(self, state: PipelineState) -> dict[str, Any]:
-        candidates = [signal for signal in state.get("signals", []) if not signal["has_obligation"]]
+        candidates = [
+            signal
+            for signal in state.get("signals", [])
+            if not signal["has_obligation"] and (signal.get("triage") or {}).get("relevant", True)
+        ]
         extracted: list[dict[str, Any]] = []
         errors = list(state.get("errors", []))
         for signal in candidates:
@@ -636,6 +722,10 @@ class PipelineRunner:
             "obligations": len(state.get("extracted", [])),
             "risks": len(persisted),
             "actions": action_count,
+            "screened": len(state.get("triage", [])),
+            "not_applicable": sum(
+                1 for item in state.get("triage", []) if not item.get("relevant", True)
+            ),
         }
         await record_audit(
             self.session,
@@ -650,6 +740,11 @@ class PipelineRunner:
             if persisted
             else state.get("message", "No new risks were created.")
         )
+        if counts["not_applicable"]:
+            message += (
+                f" Triage set aside {counts['not_applicable']} of {counts['screened']}"
+                " new signal(s) as not applicable to the company profile."
+            )
         return {
             "persisted": persisted,
             "errors": errors,

@@ -121,6 +121,9 @@ const statusVariants: Record<string, BadgeProps["variant"]> = {
   healthy: "success",
   degraded: "warning",
   error: "danger",
+  new: "info",
+  processed: "success",
+  not_applicable: "muted",
 };
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {

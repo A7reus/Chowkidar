@@ -104,6 +104,44 @@ function SignalRow({ signal, onOpen }: { signal: Signal; onOpen: () => void }) {
   );
 }
 
+type TriageMeta = {
+  relevant?: boolean;
+  score?: number;
+  reasons?: string[];
+  method?: string;
+};
+
+function TriagePanel({ triage }: { triage: unknown }) {
+  if (!triage || typeof triage !== "object") return null;
+  const data = triage as TriageMeta;
+  const relevant = data.relevant !== false;
+  const method =
+    data.method === "llm" ? "rules + model review" : data.method === "rules_fallback" ? "rules (model unavailable)" : "rules";
+  return (
+    <div
+      className={`rounded-lg border p-3 text-[10px] ${
+        relevant ? "border-emerald-500/25 bg-emerald-500/[0.04]" : "border-border-soft bg-white/[0.02]"
+      }`}
+    >
+      <p className="font-semibold uppercase tracking-[0.14em] text-muted-2">Relevance triage</p>
+      <p className="mt-1 text-slate-200">
+        {relevant ? "Relevant to the company profile" : "Not applicable to the company profile — no risk created"}
+        <span className="text-muted-2">
+          {" "}
+          · score {typeof data.score === "number" ? data.score.toFixed(1) : "–"} · {method}
+        </span>
+      </p>
+      {data.reasons?.length ? (
+        <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-muted">
+          {data.reasons.map((reason) => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 function SignalDetailDialog({
   signalId,
   open,
@@ -173,6 +211,8 @@ function SignalDetailDialog({
                 </div>
               ) : null}
             </div>
+
+            <TriagePanel triage={signal.data.metadata?.triage} />
 
             <div>
               <div className="mb-1.5 flex items-center gap-1.5">
