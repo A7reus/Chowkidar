@@ -311,7 +311,10 @@ None of these are needed for the demo:
 
 | Variables | Status |
 |---|---|
-| `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` | Compose service only; the current graph endpoint reads Postgres |
+| `GRAPH_BACKEND` | `postgres` (default; the hosted pilot) or `neo4j`. With `neo4j`, Graph RAG multi-hop traversal runs as Cypher and `/api/v1/graph` reads the Neo4j projection; on any Neo4j failure the API falls back to Postgres and reports the backend it actually used (`graph_backend` in search responses, `backend` in `/api/v1/graph`, `graph_backend_last_used` in `/api/v1/meta`). See [GRAPH_RAG.md](GRAPH_RAG.md#optional-neo4j-backend) |
+| `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` | Neo4j connection for `make graph-sync` and `GRAPH_BACKEND=neo4j`. Empty `NEO4J_URI` (the code default) means Neo4j is not configured. `.env.example` matches the `neo4j` service in `infra/docker-compose.yml` |
+| `NEO4J_CONNECT_TIMEOUT_SECONDS`, `NEO4J_RETRY_COOLDOWN_SECONDS` | Default `3` and `30`. After a connection failure the API skips Neo4j for the cooldown instead of waiting for the timeout on every request |
+| `GRAPH_SYNC_AFTER_PIPELINE` | Default `true`. With `GRAPH_BACKEND=neo4j`, refresh the Neo4j projection in a background task after each `POST /api/v1/pipeline/run` |
 | `INTERNAL_API_KEY`, `N8N_API_URL` | Optional n8n integration; not the pilot path |
 | `ENABLE_SCHEDULER`, `SCHEDULER_INTERVAL_MINUTES`, `SCHEDULER_RUN_ON_START` | In-process scheduler; the supported ingestion path |
 | `SENTRY_DSN` | Optional API error reporting |
