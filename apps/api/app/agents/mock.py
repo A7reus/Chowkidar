@@ -24,6 +24,16 @@ def _first_sentence(text: str, max_chars: int = 320) -> str:
     return compact[:max_chars]
 
 
+def _fallback_title(signal_title: str, max_chars: int = 110) -> str:
+    """Name an unclassified risk after its source so register rows stay distinguishable."""
+    compact = " ".join(signal_title.split()).rstrip(".")
+    if not compact:
+        return "Potential regulatory obligation requires review"
+    if len(compact) > max_chars:
+        compact = compact[: max_chars - 1].rsplit(" ", 1)[0] + "…"
+    return f"Review applicability: {compact}"
+
+
 def citation_quote(signal: dict[str, Any]) -> str:
     metadata = signal.get("metadata") or {}
     quote = str(metadata.get("quote") or "").strip()
@@ -151,7 +161,7 @@ def map_mock(signal: dict[str, Any], obligation: dict[str, Any]) -> MappedRisk:
             "evidence. Map the request to the supplier code, grievance mechanism, and tier-2 records."
         )
     else:
-        title = "Potential regulatory obligation requires review"
+        title = _fallback_title(str(signal.get("title") or obligation.get("title") or ""))
         category = "regulatory"
         severity, likelihood, exposure = "high", "possible", "significant"
         rationale = (
