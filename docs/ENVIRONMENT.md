@@ -290,6 +290,22 @@ None of these are needed for the demo:
 | `WAREHOUSE_PATH`, `WAREHOUSE_EXPORT_DIR`, `WAREHOUSE_SYNC_TTL_SECONDS`, `WAREHOUSE_MAX_ROWS`, `WAREHOUSE_QUERY_TIMEOUT_SECONDS` | In-process DuckDB analytical warehouse configuration; defaults to in-memory |
 | `CHOWKIDAR_API_URL`, `CHOWKIDAR_DEMO_ROLE`, `CHOWKIDAR_MCP_TOKEN` | Read-only MCP servers (`chowkidar-risk` and `chowkidar-evidence`) |
 | `CHOWKIDAR_MCP_HTTP_TOKEN`, `CHOWKIDAR_MCP_HOST`, `CHOWKIDAR_MCP_PORT` | HTTP/SSE MCP transport (port 8765 for risk, port 8766 for evidence); token required by default |
+| `MCP_FETCH_ENABLED`, `MCP_FETCH_TIMEOUT_SECONDS`, `MCP_FETCH_MAX_CHARS` | Third-party Fetch MCP server that the API consumes as a client (see below) |
+
+### Fetch MCP client (third-party MCP server)
+
+The API can act as an MCP client of the official Fetch reference server
+(`mcp-server-fetch`), which it spawns over stdio as `python -m mcp_server_fetch`.
+It is used only by `POST /api/v1/signals/{signal_id}/enrich` (analyst or admin).
+See [MCP.md](MCP.md#mcp-servers-we-use-third-party).
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `MCP_FETCH_ENABLED` | `false` | Opt-in switch. When `false` the enrich endpoint returns `409` and nothing is spawned |
+| `MCP_FETCH_TIMEOUT_SECONDS` | `20` | Hard wall-clock limit for the whole MCP session (spawn, handshake, tool call). Also passed to the server as `--timeout-ms`. Range: above 0, up to 120 |
+| `MCP_FETCH_MAX_CHARS` | `20000` | Maximum characters requested from the `fetch` tool and stored. Range: 500 to 200000 |
+
+The server's outbound requests use `LIVE_CONNECTOR_USER_AGENT`.
 
 ## Quick check
 

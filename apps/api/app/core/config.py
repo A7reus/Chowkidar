@@ -115,6 +115,13 @@ class Settings(BaseSettings):
         "Chowkidar/0.1 (compliance-risk pilot; +https://github.com/A7reus/Chowkidar)"
     )
 
+    # Third-party MCP server Chowkidar consumes as a client: the official
+    # Fetch reference server (`mcp-server-fetch`), spawned over stdio. Off by
+    # default because it makes outbound HTTP requests.
+    mcp_fetch_enabled: bool = False
+    mcp_fetch_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
+    mcp_fetch_max_chars: int = Field(default=20_000, ge=500, le=200_000)
+
     sentry_dsn: str = ""
     posthog_key: str = ""
     posthog_host: str = "https://us.i.posthog.com"

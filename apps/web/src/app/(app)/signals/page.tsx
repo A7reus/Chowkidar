@@ -6,6 +6,7 @@ import {
   ChevronRight,
   FileText,
   FilterX,
+  Globe,
   Landmark,
   Newspaper,
   Radio,
@@ -16,6 +17,7 @@ import {
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { toast } from "sonner";
 
 import {
   JurisdictionBadge,
@@ -42,8 +44,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useSignal, useSignals, useSources } from "@/lib/api/hooks";
+import { useEnrichSignal, useSignal, useSignals, useSources } from "@/lib/api/hooks";
 import type { Signal, SignalFilters } from "@/lib/api/types";
+import { usePermissions } from "@/lib/auth/store";
 import { cn, formatDate, formatRelative, titleCase } from "@/lib/utils";
 
 function SourceIcon({ name, className }: { name: string | null | undefined; className?: string }) {
@@ -153,6 +156,28 @@ function SignalDetailDialog({
 }) {
   const t = useTranslations("signals");
   const signal = useSignal(open ? signalId : null);
+  const { canAnalyze } = usePermissions();
+  const enrich = useEnrichSignal();
+  const enrichment = signal.data?.metadata?.enrichment as
+    | { text?: string; fetched_at?: string }
+    | undefined;
+  const runEnrich = (id: string) => {
+    enrich.mutate(id, {
+      onSuccess: (result) => {
+        toast.success(t("enrichSuccess"), {
+          description: `${result.server} ${result.server_version} · ${result.transport} · ${result.tool} · ${result.chars} chars · ${result.elapsed_ms} ms`,
+        });
+        if (result.prompt_injection_suspected) {
+          toast.warning(t("enrichInjectionWarning"));
+        }
+      },
+      onError: (error) => {
+        toast.error(t("enrichFailed"), {
+          description: error instanceof Error ? error.message : undefined,
+        });
+      },
+    });
+  };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
@@ -226,6 +251,27 @@ function SignalDetailDialog({
               </pre>
             </div>
 
+            {enrichment?.text ? (
+              <div>
+                <div className="mb-1.5 flex items-center gap-1.5">
+                  <Globe className="size-3.5 text-muted-2" />
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-2">
+                    {t("enrichmentTitle")}
+                  </p>
+                </div>
+                <p className="mb-1.5 text-[9px] text-muted-2">
+                  {t("enrichmentNote", {
+                    fetched: enrichment.fetched_at
+                      ? formatDate(enrichment.fetched_at, "dd MMM yyyy, HH:mm")
+                      : "",
+                  })}
+                </p>
+                <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-[#060d18] p-3 font-mono text-[10px] leading-relaxed text-slate-400 scrollbar-thin">
+                  {enrichment.text}
+                </pre>
+              </div>
+            ) : null}
+
             <div>
               <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-2">
                 {t("metadata")}
@@ -243,6 +289,17 @@ function SignalDetailDialog({
                 {t("openSource")}
                 <ArrowUpRight className="size-3" />
               </a>
+              {canAnalyze && signal.data.url ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={enrich.isPending}
+                  onClick={() => signal.data && runEnrich(signal.data.id)}
+                >
+                  <Globe className="size-3" />
+                  {enrich.isPending ? t("enriching") : t("enrich")}
+                </Button>
+              ) : null}
               <span className="flex items-center gap-1 text-[9px] text-muted-2">
                 <CheckCircle2 className="size-3 text-emerald-400" />
                 Original text preserved for citation

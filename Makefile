@@ -1,4 +1,4 @@
-.PHONY: setup services-up services-down migrate seed api web dev demo test e2e lint typecheck fmt evals api-types mcp mcp-http mcp-risk mcp-risk-http mcp-evidence mcp-evidence-http mcp-tunnel ollama-pull ollama-pull-all test-local-models scrape-bulletins docker check reset
+.PHONY: setup services-up services-down migrate seed api web dev demo test e2e lint typecheck fmt evals api-types mcp mcp-http mcp-risk mcp-risk-http mcp-evidence mcp-evidence-http mcp-fetch-smoke mcp-tunnel ollama-pull ollama-pull-all test-local-models scrape-bulletins docker check reset
 
 setup:
 	pnpm install
@@ -73,6 +73,10 @@ mcp-risk: ; cd apps/api && uv run python -m app.mcp.server
 mcp-risk-http: ; cd apps/api && uv run python -m app.mcp.server --transport http --port 8765
 mcp-evidence: ; cd apps/api && uv run python -m app.mcp.evidence_server
 mcp-evidence-http: ; cd apps/api && uv run python -m app.mcp.evidence_server --transport http --port 8766
+
+# Third-party Fetch MCP server consumed by the API: real stdio round trip to example.com (network)
+mcp-fetch-smoke:
+	cd apps/api && RUN_MCP_FETCH_INTEGRATION=1 uv run pytest tests/test_mcp_fetch_client.py -k integration -s
 
 # Publish the local MCP endpoint through a Cloudflare quick tunnel (run `make mcp-http` first)
 mcp-tunnel:

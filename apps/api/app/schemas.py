@@ -123,6 +123,25 @@ class SignalDetail(SignalOut):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
+class SignalEnrichmentOut(BaseModel):
+    """Result of fetching a signal's source URL through the Fetch MCP server."""
+
+    signal_id: uuid.UUID
+    url: str
+    via: str
+    server: str
+    server_version: str
+    transport: str
+    tool: str
+    chars: int
+    truncated: bool
+    elapsed_ms: int
+    fetched_at: datetime
+    pii_redactions: dict[str, int] = Field(default_factory=dict)
+    prompt_injection_suspected: bool = False
+    excerpt: str
+
+
 class SignalListResponse(BaseModel):
     items: list[SignalOut]
     total: int
