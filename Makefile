@@ -55,6 +55,13 @@ fmt:
 	cd apps/api && uv run ruff format .
 	pnpm exec prettier --write "**/*.{ts,tsx,js,jsx,json,md,css}"
 
+.PHONY: retrieval-eval refresh-evidence
+retrieval-eval:
+	cd apps/api && uv run python -m scripts.retrieval_eval
+
+refresh-evidence:
+	cd apps/api && uv run python -m scripts.refresh_evidence
+
 evals:
 	cd apps/api && uv run python -m scripts.run_evals
 
