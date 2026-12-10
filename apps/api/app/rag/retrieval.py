@@ -61,7 +61,16 @@ async def search_evidence(
         return []
 
     rerank_candidates = ordered[: max(limit * 3, limit)]
-    reranked = service.rerank(query, [chunk.content for chunk in rerank_candidates], top_k=limit)
+    reranked = service.rerank(
+        query,
+        [chunk.content for chunk in rerank_candidates],
+        top_k=limit,
+        query_embedding=query_embedding,
+        document_embeddings=[
+            list(chunk.embedding) if chunk.embedding is not None else None
+            for chunk in rerank_candidates
+        ],
+    )
     results: list[SearchHit] = []
     for index, rerank_score in reranked:
         chunk = rerank_candidates[index]
@@ -70,7 +79,7 @@ async def search_evidence(
             SearchHit(
                 chunk=chunk,
                 score=round(float(rerank_score) * 0.7 + fused * 0.3, 6),
-                mode="live" if service.live_ready else "mock",
+                mode=service.last_mode,
             )
         )
     return results

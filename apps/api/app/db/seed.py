@@ -30,7 +30,7 @@ from app.db.models import (
     User,
 )
 from app.db.session import AsyncSessionLocal
-from app.rag.chunking import build_signal_chunks
+from app.rag.chunking import abuild_signal_chunks
 from app.services.scoring import score_risk
 
 FIXTURE_PATH = ROOT_DIR / "data" / "fixtures" / "demo.json"
@@ -195,7 +195,7 @@ async def seed() -> dict[str, int]:
             await session.flush()
             signal_ids[signal_data["key"]] = signal.id
 
-            chunks = build_signal_chunks(
+            chunks = await abuild_signal_chunks(
                 title=signal.title,
                 raw_text=signal.raw_text,
                 jurisdiction=signal.jurisdiction,

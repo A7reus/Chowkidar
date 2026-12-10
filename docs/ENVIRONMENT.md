@@ -285,7 +285,12 @@ None of these are needed for the demo:
 | `SENTRY_DSN` | Optional API error reporting |
 | `POSTHOG_KEY`, `POSTHOG_HOST` | Reserved; no current web/API client |
 | `PHOENIX_ENABLED`, `PHOENIX_COLLECTOR_ENDPOINT` | Optional tracing; dependencies are not installed by default |
-| `EMBEDDING_MODE`, `EMBEDDING_DIM`, `EMBEDDING_MODEL`, `RERANKER_MODEL` | Mock embeddings by default; live embedding dependencies are not installed |
+| `EMBEDDING_MODE` | `mock` (hash vectors, offline), `live` (local BGE-M3 + reranker; FlagEmbedding not installed by default), or `api` (hosted model via LiteLLM; hosted pilot uses this). Search reports the backend that actually answered (`api`, `live`, or `mock` on fallback) |
+| `EMBEDDING_API_MODEL`, `EMBEDDING_DIM` | Default `gemini/gemini-embedding-001` truncated to 1024 dimensions to match the pgvector column; vectors are L2-normalised. Uses `GEMINI_API_KEY` |
+| `EMBEDDING_MODEL`, `RERANKER_MODEL` | BGE-M3 / BGE reranker for `EMBEDDING_MODE=live`. In `api` mode reranking blends query–chunk cosine similarity (0.6) with lexical overlap (0.4) |
+| `RAG_CONTEXTUAL_MODE` | `template` prepends document, jurisdiction, and section; `llm` adds a model-written situating context per chunk, one call per document, before embedding and full-text indexing. Failures keep the template and record `contextual_fallback` |
+| `RAG_CONTEXT_TIMEOUT_SECONDS` | Per-call timeout for context generation (default 60) |
+| `RAG_SEMANTIC_CHUNKING`, `RAG_SEMANTIC_BREAKPOINT_PERCENTILE` | Inside each legal section, split where adjacent-sentence embedding distance exceeds this percentile; sections no longer than the chunk size stay whole |
 | `LOCAL_STORAGE_DIR`, `REPORT_STORAGE_DIR`, `UPLOAD_STORAGE_DIR` | Optional paths; `REPORT_STORAGE_DIR` is used only by `STORAGE_BACKEND=local` |
 | `WAREHOUSE_PATH`, `WAREHOUSE_EXPORT_DIR`, `WAREHOUSE_SYNC_TTL_SECONDS`, `WAREHOUSE_MAX_ROWS`, `WAREHOUSE_QUERY_TIMEOUT_SECONDS` | In-process DuckDB analytical warehouse configuration; defaults to in-memory |
 | `CHOWKIDAR_API_URL`, `CHOWKIDAR_DEMO_ROLE`, `CHOWKIDAR_MCP_TOKEN` | Read-only MCP servers (`chowkidar-risk` and `chowkidar-evidence`) |

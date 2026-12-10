@@ -13,7 +13,7 @@ from app.core.audit import record_audit
 from app.core.auth import Role, UserContext
 from app.core.config import ROOT_DIR, get_settings
 from app.db.models import EvidenceChunk, Signal, Source, Supplier
-from app.rag.chunking import build_signal_chunks
+from app.rag.chunking import abuild_signal_chunks
 from app.schemas import SourceOut, SourceSyncResponse
 from app.services.serializers import source_out
 
@@ -99,7 +99,7 @@ async def _store_signal(
     )
     session.add(signal)
     await session.flush()
-    chunks = build_signal_chunks(
+    chunks = await abuild_signal_chunks(
         title=signal.title,
         raw_text=signal.raw_text,
         jurisdiction=signal.jurisdiction,

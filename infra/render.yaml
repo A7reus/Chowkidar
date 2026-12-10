@@ -26,6 +26,13 @@ services:
         value: hybrid
       - key: LLM_MODE
         value: hybrid
+      # Hosted semantic retrieval: Gemini embeddings (1024-d) instead of hash
+      # vectors; BGE-M3 does not fit the free instance. After switching, run
+      # `python -m scripts.refresh_evidence --reembed` against the database.
+      - key: EMBEDDING_MODE
+        value: api
+      - key: RAG_CONTEXTUAL_MODE
+        value: llm
       - key: ENABLE_SCHEDULER
         value: "true"
       - key: SCHEDULER_INTERVAL_MINUTES
@@ -83,9 +90,9 @@ services:
       - key: GROQ_API_KEY
         sync: false
       - key: GEMINI_FLASH_MODEL
-        value: gemini/gemini-3.8-flash
+        value: gemini/gemini-3.5-flash
       - key: GEMINI_PRO_MODEL
-        value: gemini/gemini-pro-latest
+        value: gemini/gemini-3.5-flash
       - key: GROQ_MODEL
         value: groq/openai/gpt-oss-120b
       - key: SENTRY_DSN

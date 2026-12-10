@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from app.rag.embeddings import get_embedding_service
+from app.core.config import get_settings
+from app.rag.embeddings import cosine_similarity, get_embedding_service
 
 
 @dataclass
@@ -83,28 +85,122 @@ def split_text(text: str, max_chars: int = 1200, overlap: int = 150) -> list[str
         return [chunk for chunk in chunks if chunk]
 
 
-def build_signal_chunks(
+SENTENCE_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\"“])")
+
+
+def split_sentences(text: str) -> list[str]:
+    cleaned = " ".join(line.strip() for line in text.splitlines() if line.strip())
+    return [sentence.strip() for sentence in SENTENCE_RE.split(cleaned) if sentence.strip()]
+
+
+def _percentile(values: list[float], percentile: int) -> float:
+    ordered = sorted(values)
+    if not ordered:
+        return 0.0
+    index = min(len(ordered) - 1, max(0, round((percentile / 100) * (len(ordered) - 1))))
+    return ordered[index]
+
+
+def semantic_split(
+    text: str,
     *,
-    title: str,
-    raw_text: str,
-    jurisdiction: str,
-    citation_url: str,
-    citation_label: str,
-    section_path: str = "Body",
-    extra: dict[str, Any] | None = None,
-) -> list[Chunk]:
+    embed: Callable[[list[str]], list[list[float]]],
+    max_chars: int = 1200,
+    min_chars: int = 200,
+    breakpoint_percentile: int = 80,
+    split_above: int | None = None,
+) -> list[str]:
+    """Split text where meaning shifts, then respect size bounds.
+
+    Adjacent sentences are embedded; a new chunk starts where the cosine
+    distance between neighbours is above ``breakpoint_percentile`` of all
+    distances in the section (Kamradt-style semantic chunking). Pieces are
+    then capped at ``max_chars`` and pieces shorter than ``min_chars`` are
+    merged into their neighbour. Text no longer than ``split_above`` (default
+    ``max_chars``) is returned as a single piece: a short section is already
+    one coherent unit.
+    """
+    sentences = split_sentences(text)
+    if not sentences:
+        return []
+    limit = max_chars if split_above is None else split_above
+    if len(" ".join(sentences)) <= limit or len(sentences) < 3:
+        return split_text(text, max_chars=max_chars)
+    vectors = embed(sentences)
+    distances = [
+        1.0 - cosine_similarity(vectors[index], vectors[index + 1])
+        for index in range(len(sentences) - 1)
+    ]
+    threshold = _percentile(distances, breakpoint_percentile)
+    groups: list[list[str]] = [[sentences[0]]]
+    for index, sentence in enumerate(sentences[1:]):
+        current = " ".join(groups[-1])
+        semantic_break = distances[index] >= threshold and distances[index] > 0
+        if semantic_break or len(current) + len(sentence) + 1 > max_chars:
+            groups.append([sentence])
+        else:
+            groups[-1].append(sentence)
+    pieces = [" ".join(group) for group in groups]
+    merged: list[str] = []
+    for piece in pieces:
+        if (
+            merged
+            and (len(piece) < min_chars or len(merged[-1]) < min_chars)
+            and (len(merged[-1]) + len(piece) + 1 <= max_chars)
+        ):
+            merged[-1] = f"{merged[-1]} {piece}"
+        else:
+            merged.append(piece)
+    return merged
+
+
+def plan_chunks(
+    *, title: str, raw_text: str, section_path: str = "Body"
+) -> tuple[list[tuple[str, str]], str]:
+    """Return ``(section_path, piece)`` pairs and the chunking strategy used."""
+    settings = get_settings()
     service = get_embedding_service()
+    strategy = "structure-aware"
     pieces: list[tuple[str, str]] = []
     for heading, body in split_sections(raw_text):
         path = f"{section_path} › {heading}" if heading else section_path
-        for piece in split_text(body) or ([heading] if heading else []):
+        if settings.rag_semantic_chunking:
+            split = semantic_split(
+                body,
+                embed=service.embed_texts,
+                breakpoint_percentile=settings.rag_semantic_breakpoint_percentile,
+            )
+            if len(split) > 1 or len(split_sentences(body)) >= 3:
+                strategy = "structure-aware+semantic"
+        else:
+            split = split_text(body)
+        for piece in split or ([heading] if heading else []):
             pieces.append((path, piece))
     if not pieces:
         pieces = [(section_path, title)]
-    contextual = [
-        f"Document: {title}\nJurisdiction: {jurisdiction}\nSection: {path}\n\n{piece}"
-        for path, piece in pieces
-    ]
+    return pieces, strategy
+
+
+def _assemble(
+    *,
+    title: str,
+    jurisdiction: str,
+    citation_url: str,
+    citation_label: str,
+    pieces: list[tuple[str, str]],
+    strategy: str,
+    contexts: list[str] | None,
+    context_meta: dict[str, Any],
+    extra: dict[str, Any] | None,
+) -> list[Chunk]:
+    service = get_embedding_service()
+    contextual: list[str] = []
+    for index, (path, piece) in enumerate(pieces):
+        header = f"Document: {title}\nJurisdiction: {jurisdiction}\nSection: {path}"
+        context = (contexts[index] if contexts else "").strip()
+        if context:
+            header += f"\nContext: {context}"
+        contextual.append(f"{header}\n\n{piece}")
     embeddings = service.embed_texts(contextual)
     return [
         Chunk(
@@ -115,10 +211,73 @@ def build_signal_chunks(
             metadata={
                 "title": title,
                 "jurisdiction": jurisdiction,
-                "chunking": "structure-aware",
+                "chunking": strategy,
+                "embedding_backend": service.last_mode,
+                **context_meta,
                 **(extra or {}),
             },
             embedding=embeddings[index],
         )
         for index, (path, _piece) in enumerate(pieces)
     ]
+
+
+def build_signal_chunks(
+    *,
+    title: str,
+    raw_text: str,
+    jurisdiction: str,
+    citation_url: str,
+    citation_label: str,
+    section_path: str = "Body",
+    extra: dict[str, Any] | None = None,
+) -> list[Chunk]:
+    """Synchronous path: structure-aware + semantic chunks with a template context header."""
+    pieces, strategy = plan_chunks(title=title, raw_text=raw_text, section_path=section_path)
+    return _assemble(
+        title=title,
+        jurisdiction=jurisdiction,
+        citation_url=citation_url,
+        citation_label=citation_label,
+        pieces=pieces,
+        strategy=strategy,
+        contexts=None,
+        context_meta={"contextual": "template"},
+        extra=extra,
+    )
+
+
+async def abuild_signal_chunks(
+    *,
+    title: str,
+    raw_text: str,
+    jurisdiction: str,
+    citation_url: str,
+    citation_label: str,
+    section_path: str = "Body",
+    extra: dict[str, Any] | None = None,
+) -> list[Chunk]:
+    """Contextual retrieval path used at ingestion.
+
+    With ``RAG_CONTEXTUAL_MODE=llm`` and a live model, one call per document
+    returns a short situating context for every chunk, which is prepended
+    before embedding and full-text indexing (Anthropic-style contextual
+    retrieval). Any failure keeps the template header and records why.
+    """
+    from app.rag.contextual import generate_chunk_contexts
+
+    pieces, strategy = plan_chunks(title=title, raw_text=raw_text, section_path=section_path)
+    contexts, context_meta = await generate_chunk_contexts(
+        title=title, raw_text=raw_text, pieces=[piece for _path, piece in pieces]
+    )
+    return _assemble(
+        title=title,
+        jurisdiction=jurisdiction,
+        citation_url=citation_url,
+        citation_label=citation_label,
+        pieces=pieces,
+        strategy=strategy,
+        contexts=contexts,
+        context_meta=context_meta,
+        extra=extra,
+    )

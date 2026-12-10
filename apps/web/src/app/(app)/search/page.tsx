@@ -390,8 +390,13 @@ export default function SearchPage() {
                   <span className="text-slate-200">“{submitted}”</span>
                 </p>
                 <span className="ml-auto flex items-center gap-1.5 rounded-full border border-border bg-white/[0.02] px-2 py-0.5 text-[9px] text-muted-2">
-                  <span className={cn("size-1.5 rounded-full", search.data?.mode === "live" ? "bg-emerald-400" : "bg-amber-400")} />
-                  {search.data?.mode ?? "mock"} retrieval{graphMode ? " + graph" : ""}
+                  <span className={cn("size-1.5 rounded-full", search.data?.mode === "live" || search.data?.mode === "api" ? "bg-emerald-400" : "bg-amber-400")} />
+                  {search.data?.mode === "api"
+                    ? "semantic (Gemini embeddings)"
+                    : search.data?.mode === "live"
+                      ? "semantic (BGE-M3)"
+                      : "hash-embedding"}{" "}
+                  retrieval{graphMode ? " + graph" : ""}
                 </span>
               </div>
               {results.map((result, index) => (

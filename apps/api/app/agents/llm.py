@@ -35,6 +35,7 @@ LOCAL_ROLE_FOR_PURPOSE = {
     "rationale": "triage",
     "classification": "triage",
     "triage": "triage",
+    "contextualize": "triage",
 }
 
 _THINK_RE = re.compile(r"<think>(.*?)</think>", flags=re.DOTALL | re.IGNORECASE)
@@ -154,6 +155,7 @@ class LLMClient:
         user: str,
         purpose: str = "extraction",
         json_mode: bool = True,
+        timeout_seconds: int | None = None,
     ) -> LLMResult:
         if not self.live_enabled:
             raise LLMUnavailable("LLM_MODE=mock; deterministic agent path in use")
@@ -182,7 +184,7 @@ class LLMClient:
                         {"role": "system", "content": system},
                         {"role": "user", "content": safe_user},
                     ],
-                    "timeout": self.settings.llm_timeout_seconds,
+                    "timeout": timeout_seconds or self.settings.llm_timeout_seconds,
                     "temperature": 0.1,
                 }
                 if json_mode:
@@ -222,8 +224,15 @@ class LLMClient:
         system: str,
         user: str,
         purpose: str = "extraction",
+        timeout_seconds: int | None = None,
     ) -> tuple[dict[str, Any], LLMResult]:
-        result = await self.complete(system=system, user=user, purpose=purpose, json_mode=True)
+        result = await self.complete(
+            system=system,
+            user=user,
+            purpose=purpose,
+            json_mode=True,
+            timeout_seconds=timeout_seconds,
+        )
         try:
             parsed = json.loads(_strip_json_fences(result.content))
         except json.JSONDecodeError as exc:

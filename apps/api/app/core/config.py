@@ -71,7 +71,16 @@ class Settings(BaseSettings):
 
     llm_mode: str = "mock"  # mock | live | hybrid
     data_mode: str = "fixture"  # fixture | live | hybrid
-    embedding_mode: str = "mock"  # mock | live
+    embedding_mode: str = "mock"  # mock | live | api
+    embedding_api_model: str = "gemini/gemini-embedding-001"
+    embedding_api_batch_size: int = 32
+    # Contextual retrieval: "template" prepends document/jurisdiction/section;
+    # "llm" also asks a model for a short situating context per chunk
+    # (Anthropic-style), falling back to the template when no model answers.
+    rag_contextual_mode: str = "template"  # template | llm
+    rag_context_timeout_seconds: int = 60
+    rag_semantic_chunking: bool = True
+    rag_semantic_breakpoint_percentile: int = 80
     embedding_dim: int = 1024
     embedding_model: str = "BAAI/bge-m3"
     reranker_model: str = "BAAI/bge-reranker-v2-m3"
@@ -155,8 +164,10 @@ class Settings(BaseSettings):
             raise ValueError("OLLAMA_ENABLED must be true when LLM_LOCAL_ONLY=true")
         if self.data_mode not in {"fixture", "live", "hybrid"}:
             raise ValueError("DATA_MODE must be 'fixture', 'live', or 'hybrid'")
-        if self.embedding_mode not in {"mock", "live"}:
-            raise ValueError("EMBEDDING_MODE must be 'mock' or 'live'")
+        if self.embedding_mode not in {"mock", "live", "api"}:
+            raise ValueError("EMBEDDING_MODE must be 'mock', 'live', or 'api'")
+        if self.rag_contextual_mode not in {"template", "llm"}:
+            raise ValueError("RAG_CONTEXTUAL_MODE must be 'template' or 'llm'")
         if self.storage_backend not in {"local", "database", "supabase"}:
             raise ValueError("STORAGE_BACKEND must be local, database, or supabase")
         if self.auth_mode == "supabase" and (not self.supabase_url or not self.supabase_anon_key):
@@ -211,6 +222,13 @@ class Settings(BaseSettings):
         if self.llm_local_only:
             return bool(self.ollama_enabled)
         return bool(self.gemini_api_key or self.groq_api_key or self.ollama_enabled)
+
+    @property
+    def embedding_api_key(self) -> str:
+        """Key for the hosted embedding model; Gemini shares the LLM key."""
+        if self.embedding_api_model.startswith("gemini/"):
+            return self.gemini_api_key
+        return ""
 
     @property
     def live_connectors_enabled(self) -> bool:
