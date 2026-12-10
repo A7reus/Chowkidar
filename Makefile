@@ -1,4 +1,4 @@
-.PHONY: setup services-up services-down migrate seed api web dev demo test e2e lint typecheck fmt evals api-types mcp mcp-http mcp-risk mcp-risk-http mcp-evidence mcp-evidence-http mcp-fetch-smoke mcp-tunnel ollama-pull ollama-pull-all test-local-models test-llamacpp scrape-bulletins docker check reset
+.PHONY: setup services-up services-down migrate seed api web dev demo test e2e lint typecheck fmt evals api-types mcp mcp-http mcp-risk mcp-risk-http mcp-evidence mcp-evidence-http mcp-warehouse mcp-warehouse-http mcp-fetch-smoke mcp-tunnel ollama-pull ollama-pull-all test-local-models test-llamacpp scrape-bulletins docker check reset
 
 setup:
 	pnpm install
@@ -62,6 +62,14 @@ retrieval-eval:
 refresh-evidence:
 	cd apps/api && uv run python -m scripts.refresh_evidence
 
+# Optional Neo4j graph backend (needs NEO4J_URI/USER/PASSWORD; see docs/GRAPH_RAG.md)
+.PHONY: graph-sync graph-parity
+graph-sync:
+	cd apps/api && uv run python -m scripts.graph_sync
+
+graph-parity:
+	cd apps/api && uv run python -m scripts.graph_parity
+
 evals:
 	cd apps/api && uv run python -m scripts.run_evals
 
@@ -80,6 +88,8 @@ mcp-risk: ; cd apps/api && uv run python -m app.mcp.server
 mcp-risk-http: ; cd apps/api && uv run python -m app.mcp.server --transport http --port 8765
 mcp-evidence: ; cd apps/api && uv run python -m app.mcp.evidence_server
 mcp-evidence-http: ; cd apps/api && uv run python -m app.mcp.evidence_server --transport http --port 8766
+mcp-warehouse: ; cd apps/api && uv run python -m app.mcp.warehouse_server
+mcp-warehouse-http: ; cd apps/api && uv run python -m app.mcp.warehouse_server --transport http --port 8767
 
 # Third-party Fetch MCP server consumed by the API: real stdio round trip to example.com (network)
 mcp-fetch-smoke:
@@ -133,3 +143,40 @@ preflight:
 # Supabase pilot accounts. Dry run unless ARGS="--yes --confirm-host <host>".
 reset-hosted:
 	cd apps/api && uv run python -m scripts.reset_hosted $(ARGS)
+
+# --- n8n automation (see docs/AUTOMATION.md) --------------------------------
+# The API must run with INTERNAL_API_KEY set; the same key is read from the
+# environment or the repo-root .env and handed to n8n as CHOWKIDAR_INTERNAL_KEY.
+.PHONY: n8n-import n8n-publish n8n-execute n8n-up n8n-down
+N8N_IMAGE ?= n8nio/n8n:3.5.6
+N8N_WORKFLOW_ID ?= ChowkidarSync001
+N8N_HOST_API_URL ?= http://127.0.0.1:8000
+N8N_COMPOSE = docker compose -f infra/docker-compose.yml $(if $(wildcard .env),--env-file .env,)
+
+# Import (or re-import) the workflow JSON with the n8n CLI inside the container.
+n8n-import:
+	$(N8N_COMPOSE) run --rm --no-deps n8n import:workflow --input=/workflows/stream-sync.json
+
+# Activate the schedule trigger for a running `n8n start` (make n8n-up).
+n8n-publish:
+	$(N8N_COMPOSE) run --rm --no-deps n8n publish:workflow --id=$(N8N_WORKFLOW_ID)
+
+# Execute the workflow once with host networking, so it reaches an API on the
+# host even when a host firewall blocks Docker bridge traffic.
+n8n-execute:
+	@KEY="$${INTERNAL_API_KEY:-$$(grep -s '^INTERNAL_API_KEY=' .env | cut -d= -f2-)}"; \
+	test -n "$$KEY" || { echo "Set INTERNAL_API_KEY (env or .env) first" >&2; exit 1; }; \
+	CHOWKIDAR_INTERNAL_KEY="$$KEY" docker run --rm --network host \
+	  -v chowkidar_n8ndata:/home/node/.n8n \
+	  -e N8N_BLOCK_ENV_ACCESS_IN_NODE=false -e N8N_DIAGNOSTICS_ENABLED=false \
+	  -e CHOWKIDAR_API_URL=$(N8N_HOST_API_URL) \
+	  -e CHOWKIDAR_PIPELINE_MODE=$${N8N_PIPELINE_MODE:-mock} \
+	  -e N8N_NOTIFY_WEBHOOK_URL=$${N8N_NOTIFY_WEBHOOK_URL:-} \
+	  -e CHOWKIDAR_INTERNAL_KEY \
+	  $(N8N_IMAGE) execute --id=$(N8N_WORKFLOW_ID)
+
+n8n-up:
+	$(N8N_COMPOSE) up -d n8n
+
+n8n-down:
+	$(N8N_COMPOSE) stop n8n

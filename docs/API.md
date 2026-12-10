@@ -83,12 +83,13 @@ unless noted.
 | Method | Path | Roles | Notes |
 |---|---|---|---|
 | `GET` | `/healthz` | public | DB, auth, demo, LLM, data mode, connector/scheduler readiness, deployed revision |
-| `GET` | `/api/v1/meta` | any | Company, five streams with connector/mode, live readiness, storage backend |
+| `GET` | `/api/v1/meta` | any | Company, six streams with connector/mode, live readiness, storage backend |
 | `GET` | `/api/v1/dashboard/summary` | any | Counts, posture, sources, recent runs |
 | `GET` | `/api/v1/signals` | any | Filters: source, severity, status, search |
 | `GET` | `/api/v1/signals/{id}` | any | Signal detail |
 | `GET` | `/api/v1/sources` | any | Source health, `last_sync_mode`, `last_signal_count`, sanitized `last_error` |
-| `POST` | `/api/v1/sources/{id}/sync` | analyst/admin | Sync one source; `fixture`, `hybrid`, or `live` per `DATA_MODE`; rate-limited |
+| `POST` | `/api/v1/sources/{id}/sync` | analyst/admin | Sync one source; `fixture`, `hybrid`, or `live` per `DATA_MODE`; rate-limited. The "Uploaded documents" source returns `409` (it is filled by uploads, not synced) |
+| `POST` | `/api/v1/sources/uploads` | analyst/admin | Multipart document upload (PDF/TXT/Markdown/HTML) → one signal with evidence chunks; see [Bulk import](#bulk-import); rate-limited |
 | `GET` | `/api/v1/risks` | any | Filters: priority, status, search |
 | `POST` | `/api/v1/risks` | analyst/admin | Create a manual risk |
 | `GET` | `/api/v1/risks/{id}` | any | Score breakdown, evidence, actions |
@@ -108,6 +109,8 @@ unless noted.
 | `GET` | `/api/v1/search/graph?q=` | any | Graph RAG search: hybrid retrieval + 1-3 hop supply chain knowledge graph traversal |
 | `GET` | `/api/v1/graph` | any | Supply-chain graph nodes/edges |
 | `GET` | `/api/v1/suppliers` | any | Supplier list |
+| `GET` | `/api/v1/suppliers/import/template` | any | CSV template for the supplier import |
+| `POST` | `/api/v1/suppliers/import` | analyst/admin | Multipart CSV/XLSX supplier-registry import with per-row report and `dry_run`; rate-limited |
 | `GET` | `/api/v1/warehouse/summary` | any | DuckDB warehouse tables, row counts, and status |
 | `POST` | `/api/v1/warehouse/sync` | analyst/admin | Refresh in-process DuckDB snapshot from Postgres |
 | `POST` | `/api/v1/warehouse/query` | analyst/admin | Execute preset OLAP view or sandboxed read-only SQL |
@@ -120,6 +123,36 @@ unless noted.
 | `GET` | `/api/v1/reports/{id}` | any | Report metadata |
 | `GET` | `/api/v1/reports/{id}/download` | any | JSON metadata/download descriptor |
 | `GET` | `/api/v1/reports/{id}/file` | any | Authenticated bytes; ETag, checksum, `no-store` |
+| `GET` | `/api/v1/webhooks/status` | admin | Whether outbound webhooks are on, redacted targets (scheme, host, fingerprint), signing state |
+| `POST` | `/api/v1/webhooks/test` | admin | Send one signed `webhook.test` event to every target and return each outcome (single attempt); rate-limited |
+
+### Automation endpoints (`/api/v1/internal/*`)
+
+Machine-to-machine routes for n8n or any scheduler. They do **not** accept a
+bearer token. They authenticate with an `X-Internal-Key` header that is compared
+in constant time to `INTERNAL_API_KEY`. While that key is empty or one of the
+example placeholders, every route returns `404`, so they are off by default.
+A missing or wrong key returns `401`. Each route is rate-limited like the other
+mutations and runs the same service code as the analyst routes. Audit events are
+written with the actor `automation` (`automation@chowkidar.local`).
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/api/v1/internal/sources?live_only=true` | Sources by **slug** (`stream_key`, for example `us_federal_register`), connector and last sync mode |
+| `POST` | `/api/v1/internal/sources/{slug}/sync` | Same behaviour as `POST /sources/{id}/sync`, but addressed by slug; `502` on a hard live failure |
+| `POST` | `/api/v1/internal/pipeline/run` | Optional body `{"mode": "mock" \| "live", "source_slugs": [...]}`; default `mock` over all new signals |
+
+```bash
+curl -X POST -H "X-Internal-Key: $INTERNAL_API_KEY" \
+  http://localhost:8000/api/v1/internal/sources/us_federal_register/sync
+```
+
+### Outbound webhooks
+
+With `WEBHOOK_URLS` set, the API POSTs JSON for `risk.created` (critical and
+high priority only), `approval.decided` and `pipeline.completed`. Delivery runs
+in a background task after the database commit. Payload, signature header and
+receiver verification are documented in [`AUTOMATION.md`](AUTOMATION.md#outbound-webhooks).
 
 ---
 
@@ -145,6 +178,55 @@ never returned. Response headers include `Content-Disposition`,
 `Content-Length`, `Cache-Control: private, no-store`, `X-Content-Type-Options:
 nosniff`, and an ETag derived from the checksum.
 
+### Bulk import
+
+Both endpoints take `multipart/form-data` with one `file` field. A request
+whose `Content-Length` exceeds the cap is refused with `413` before the body
+is parsed. The file is parsed in memory; Chowkidar does not write it to disk
+(Starlette may spool a multipart part over 1 MiB to a temporary file that is
+deleted when the request ends). Both endpoints write a hash-chained audit
+event.
+
+**`POST /api/v1/suppliers/import`** — fields: `file` (CSV or `.xlsx`),
+`dry_run` (`true`/`false`, default `false`).
+
+- Columns: `name`, `country`, `tier` required; optional `category`, `status`
+  (`active|inactive|onboarding|suspended`), `risk_level`
+  (`low|medium|high|critical`), `contact_email`, `workers`, `factories`,
+  `last_audit` (`YYYY-MM-DD`). Header aliases such as `Supplier Name` and
+  `Country Code` are accepted.
+- `country` accepts ISO 3166 alpha-2/alpha-3 codes or English names and is
+  stored as the country name (e.g. `BD` → `Bangladesh`). `tier` is 1–4.
+- Upsert key: case-insensitive supplier name + country, within the workspace
+  company. Blank optional cells keep current values.
+- Rows that fail validation, duplicate an earlier row in the same file, or
+  start with a spreadsheet-formula character (`= + @`) are `rejected` with a
+  reason; the rest are `created`, `updated` (with `changed_fields`) or
+  `unchanged`. `dry_run=true` returns the same report and saves nothing.
+- File-level errors return `422`: missing required columns, more than
+  `SUPPLIER_IMPORT_MAX_ROWS` rows, binary/legacy `.xls` content, an `.xlsx`
+  name on non-XLSX bytes, or a workbook that expands beyond 50× the cap.
+
+**`POST /api/v1/sources/uploads`** — fields: `file`, optional `title`,
+`jurisdiction` (2–10 capital letters, default `GLOBAL`), `run_pipeline`
+(`true` runs the agent pipeline for this one signal), `pipeline_mode`
+(`mock` default, or `live`).
+
+- The type is sniffed from the bytes (PDF header, binary signatures, HTML
+  markers) and must agree with the extension (`.pdf .txt .text .md .markdown
+  .html .htm`); a mismatch or binary content returns `415`.
+- PDF text comes from `pypdf` (no OCR — a scanned PDF with no text layer
+  returns `422`); HTML is stripped to text with scripts/styles removed.
+- Caps: `DOCUMENT_UPLOAD_MAX_BYTES` (`413`), `DOCUMENT_UPLOAD_MAX_PAGES`
+  (`413`), `DOCUMENT_UPLOAD_MAX_CHARS` (text beyond it is truncated and the
+  response says `truncated: true`).
+- The signal's external id is `upload:<sha256>`; uploading the same bytes
+  again returns `duplicate: true` with the existing signal and creates
+  nothing. Provenance (filename, sha256, size, detected and declared content
+  type, parser, pages, uploader id/email/role) is stored in the signal's
+  metadata under `upload`.
+- A pipeline failure is reported in `pipeline_error`; the upload stays saved.
+
 ---
 
 ## 4. Errors and limits
@@ -162,7 +244,9 @@ Common statuses:
 | `401` | Missing/expired token or invalid credentials |
 | `403` | Authenticated but not provisioned/authorized |
 | `404` | Resource not found, or demo endpoint disabled |
-| `409` | Report bytes unavailable |
+| `409` | Report bytes unavailable; sync requested for the upload-only source |
+| `413` | Upload larger than the configured byte or page cap |
+| `415` | Upload is not multipart, or the file content is not an accepted type |
 | `422` | Validation error |
 | `429` | Rate limit; honor `Retry-After` |
 | `502`/`503` | Supabase Auth/Storage or database dependency unavailable; a hard `DATA_MODE=live` source failure returns `502` after persisting the failed run |

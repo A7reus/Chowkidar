@@ -144,6 +144,9 @@ async def seed() -> dict[str, int]:
         source_ids: dict[str, uuid.UUID] = {}
         source_names: dict[str, str] = {}
         for source_data in fixture["sources"]:
+            # Sources marked seed_synced=false (RSS feeds, uploads) start as
+            # never synced: the seed must not claim a sync that did not run.
+            seed_synced = source_data.get("seed_synced", True)
             source = Source(
                 name=source_data["name"],
                 stream_key=source_data["stream_key"],
@@ -154,14 +157,17 @@ async def seed() -> dict[str, int]:
                 status=source_data["status"],
                 connector_key=source_data.get("connector_key", "fixture"),
                 connector_config=source_data.get("connector_config", {}),
-                last_sync_mode="fixture",
+                last_sync_mode="fixture" if seed_synced else None,
                 last_signal_count=sum(
                     1
                     for item in fixture["signals"]
                     if item["source_key"] == source_data["key"]
                 ),
-                last_synced_at=now
-                - timedelta(hours=source_data.get("last_synced_hours_ago", 1)),
+                last_synced_at=(
+                    now - timedelta(hours=source_data.get("last_synced_hours_ago", 1))
+                    if seed_synced
+                    else None
+                ),
                 last_error=source_data.get("last_error"),
             )
             session.add(source)
@@ -381,6 +387,8 @@ async def seed() -> dict[str, int]:
             source_data = next(
                 item for item in fixture["sources"] if item["key"] == source_key
             )
+            if not source_data.get("seed_synced", True):
+                continue
             await record_audit(
                 session,
                 actor=admin,

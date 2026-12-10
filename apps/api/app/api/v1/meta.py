@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.connectors import live_connector_keys
 from app.core.config import get_settings
+from app.graph.neo4j_client import backend_status
 from app.services.scheduler import scheduler_next_run_at, scheduler_running
 
 router = APIRouter(prefix="/meta", tags=["meta"])
@@ -54,6 +55,14 @@ async def meta() -> dict:
             "connector": "federal_register",
             "mode": settings.data_mode if live_capable else "fixture",
         },
+        {
+            "key": "trade_feeds",
+            "name": "Trade & labour RSS/Atom feeds",
+            "role": "signals",
+            "jurisdiction": "GLOBAL",
+            "connector": "rss",
+            "mode": settings.data_mode if live_capable else "fixture",
+        },
     ]
     return {
         "app": settings.app_name,
@@ -73,7 +82,8 @@ async def meta() -> dict:
         ],
         "streams": streams,
         "capabilities": [
-            "Live GDELT and Federal Register ingestion with fixture fallback",
+            "Live GDELT, Federal Register and RSS/Atom feed ingestion with fixture fallback",
+            "Supplier-registry import (CSV/XLSX) and document upload (PDF/TXT/MD/HTML)",
             "Evidence-first risk extraction and scoring",
             "Conditional LangGraph evidence-repair loop",
             "Automated remediation drafting",
@@ -103,5 +113,8 @@ async def meta() -> dict:
         "scheduler_running": scheduler_running(),
         "scheduler_next_run_at": scheduler_next_run_at(),
         "storage_backend": settings.storage_backend,
+        # Configured graph backend, the backend that served the most recent
+        # graph read in this process, and the last Neo4j projection sync.
+        **backend_status(),
         "roles": ["admin", "analyst", "approver", "viewer"],
     }

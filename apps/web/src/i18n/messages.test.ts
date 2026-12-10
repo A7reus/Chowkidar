@@ -13,6 +13,9 @@ const IDENTICAL_ALLOWED = new Set([
   "common.english",
   "common.bengali",
   "login.emailPlaceholder",
+  // Technical names kept in Latin script in both locales.
+  "settings.webhooksSignedYes",
+  "insights.hhi",
 ]);
 
 function flatten(messages: Messages, prefix = ""): Map<string, string> {
@@ -33,9 +36,68 @@ function flatten(messages: Messages, prefix = ""): Map<string, string> {
 const enMessages = flatten(en as Messages);
 const bnMessages = flatten(bn as Messages);
 
-function placeholders(value: string) {
-  // Top-level ICU argument names such as {count} or {count, plural, ...}.
-  return [...value.matchAll(/\{\s*([a-zA-Z0-9_]+)\s*[,}]/g)].map((match) => match[1]).sort();
+/**
+ * ICU argument names, e.g. {count} or {count, plural, ...}. Select/plural option
+ * bodies are messages in their own right, so their text (which differs per
+ * locale) is never mistaken for an argument; arguments nested inside them are
+ * still collected.
+ */
+function placeholders(value: string): string[] {
+  const names: string[] = [];
+  let i = 0;
+  const readMessage = (stopAtClose: boolean) => {
+    while (i < value.length) {
+      const ch = value[i];
+      if (ch === "'" && value[i + 1] === "'") {
+        i += 2;
+      } else if (ch === "{") {
+        i += 1;
+        readArgument();
+      } else if (ch === "}" && stopAtClose) {
+        i += 1;
+        return;
+      } else {
+        i += 1;
+      }
+    }
+  };
+  const readArgument = () => {
+    const start = i;
+    while (i < value.length && value[i] !== "," && value[i] !== "}") i += 1;
+    names.push(value.slice(start, i).trim());
+    if (value[i] === "}") {
+      i += 1;
+      return;
+    }
+    i += 1; // ","
+    const typeStart = i;
+    while (i < value.length && value[i] !== "," && value[i] !== "}") i += 1;
+    const type = value.slice(typeStart, i).trim();
+    if (value[i] === "}") {
+      i += 1;
+      return;
+    }
+    i += 1; // ","
+    if (type === "plural" || type === "select" || type === "selectordinal") {
+      // Options: <key> {message} ... until the argument's closing brace.
+      while (i < value.length) {
+        while (i < value.length && /\s/.test(value[i])) i += 1;
+        if (value[i] === "}") {
+          i += 1;
+          return;
+        }
+        while (i < value.length && value[i] !== "{") i += 1;
+        i += 1;
+        readMessage(true);
+      }
+    } else {
+      // Style argument such as {n, number, ::percent}: skip to the close.
+      while (i < value.length && value[i] !== "}") i += 1;
+      i += 1;
+    }
+  };
+  readMessage(false);
+  return names.sort();
 }
 
 describe("locale message files", () => {
@@ -50,6 +112,19 @@ describe("locale message files", () => {
       .filter(([key, value]) => !IDENTICAL_ALLOWED.has(key) && bnMessages.get(key) === value)
       .map(([key]) => key);
     expect(untranslated).toEqual([]);
+  });
+
+  it("reads ICU argument names, not select or plural option text", () => {
+    expect(placeholders("{title}: {score} ({side, select, high {above} other {below}})")).toEqual([
+      "score",
+      "side",
+      "title",
+    ]);
+    expect(placeholders("{n, plural, one {# item from {source}} other {# items}}")).toEqual([
+      "n",
+      "source",
+    ]);
+    expect(placeholders("{share, number, ::percent} of '{'literal'}'")).toContain("share");
   });
 
   it("use the same placeholders in both locales", () => {

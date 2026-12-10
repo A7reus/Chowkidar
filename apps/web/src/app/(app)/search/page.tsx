@@ -196,6 +196,13 @@ function GraphContextPanel({ data }: { data: GraphRAGResponse }) {
         </span>
       </div>
       <p className="mt-2 text-[10px] leading-relaxed text-muted">{data.traversal_summary.split(" Strongest path:")[0]}</p>
+      <p className="mt-1 font-mono text-[8px] uppercase tracking-[0.12em] text-muted-2" data-testid="graph-backend">
+        {data.graph_backend === "neo4j"
+          ? t("graphBackend", { backend: "Neo4j (Cypher)" })
+          : data.graph_backend_note
+            ? t("graphBackendFallback", { reason: data.graph_backend_note })
+            : t("graphBackend", { backend: "Postgres" })}
+      </p>
 
       <p className="mt-4 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-2">{t("graphEntities")}</p>
       {queryEntities.length ? (

@@ -13,6 +13,7 @@ import type {
   AuditVerify,
   AuthConfig,
   DashboardSummary,
+  DocumentUploadResponse,
   EvalSummary,
   GraphData,
   GraphRAGResponse,
@@ -35,6 +36,10 @@ import type {
   SourceHealth,
   SourceSyncResponse,
   Supplier,
+  SupplierImportReport,
+  WebhookStatus,
+  WebhookTestResponse,
+  WarehouseInsights,
   WorkspaceMeta,
 } from "@/lib/api/types";
 import { downloadBlob } from "@/lib/utils";
@@ -71,6 +76,8 @@ export const queryKeys = {
   search: (q: string) => ["search", q] as const,
   graphSearch: (q: string) => ["search", "graph", q] as const,
   pipelineRuns: ["pipeline", "runs"] as const,
+  webhookStatus: ["webhooks", "status"] as const,
+  warehouseInsights: ["warehouse", "insights"] as const,
 };
 
 export function useAuthConfig() {
@@ -114,6 +121,64 @@ export function useSources() {
     queryFn: () => apiFetch<Source[]>("/api/v1/sources"),
     ...queryOptions,
   });
+}
+
+export interface DocumentUploadInput {
+  file: File;
+  title?: string;
+  jurisdiction?: string;
+  runPipeline?: boolean;
+}
+
+export function useUploadDocument() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file, title, jurisdiction, runPipeline }: DocumentUploadInput) => {
+      const form = new FormData();
+      form.append("file", file);
+      if (title) form.append("title", title);
+      if (jurisdiction) form.append("jurisdiction", jurisdiction);
+      if (runPipeline) form.append("run_pipeline", "true");
+      return apiFetch<DocumentUploadResponse>("/api/v1/sources/uploads", {
+        method: "POST",
+        body: form,
+      });
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.sources });
+      void client.invalidateQueries({ queryKey: queryKeys.dashboard });
+      void client.invalidateQueries({ queryKey: ["signals"] });
+      void client.invalidateQueries({ queryKey: ["risks"] });
+      void client.invalidateQueries({ queryKey: ["audit"] });
+    },
+  });
+}
+
+export function useImportSuppliers() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file, dryRun }: { file: File; dryRun: boolean }) => {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("dry_run", dryRun ? "true" : "false");
+      return apiFetch<SupplierImportReport>("/api/v1/suppliers/import", {
+        method: "POST",
+        body: form,
+      });
+    },
+    onSuccess: (report) => {
+      if (!report.dry_run) void client.invalidateQueries({ queryKey: queryKeys.suppliers });
+      void client.invalidateQueries({ queryKey: ["audit"] });
+    },
+  });
+}
+
+export async function downloadSupplierTemplate() {
+  const file = await apiDownload(
+    "/api/v1/suppliers/import/template",
+    "chowkidar-suppliers-template.csv",
+  );
+  downloadBlob(file.blob, file.filename);
 }
 
 export function useSyncSource() {
@@ -197,6 +262,8 @@ export function useRisks(filters: RiskFilters) {
           verification_status: filters.verification_status,
           supplier_id: filters.supplier_id,
           category: filters.category,
+          severity: filters.severity,
+          likelihood: filters.likelihood,
           q: filters.q,
           sort: filters.sort ?? "score",
           limit: filters.limit ?? 50,
@@ -493,4 +560,33 @@ export function useRunPipeline() {
 export function useSourceHealth(): SourceHealth[] {
   const dashboard = useDashboard();
   return dashboard.data?.source_health ?? [];
+}
+
+export function useWebhookStatus(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.webhookStatus,
+    queryFn: () => apiFetch<WebhookStatus>("/api/v1/webhooks/status"),
+    enabled,
+    ...queryOptions,
+  });
+}
+
+export function useSendTestWebhook() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<WebhookTestResponse>("/api/v1/webhooks/test", { method: "POST" }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.auditVerify });
+      void client.invalidateQueries({ queryKey: ["audit"] });
+    },
+  });
+}
+
+export function useWarehouseInsights() {
+  return useQuery({
+    queryKey: queryKeys.warehouseInsights,
+    queryFn: () => apiFetch<WarehouseInsights>("/api/v1/warehouse/insights"),
+    ...queryOptions,
+  });
 }

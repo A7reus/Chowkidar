@@ -21,9 +21,10 @@
 └───────────────┬──────────────────────────────┬─────────────────────┘
                 │                              │
 ┌───────────────▼──────────────┐   ┌───────────▼─────────────────────┐
-│ Postgres + pgvector          │   │ Neo4j Aura (optional)           │
-│ signals, obligations, risks, │   │ supply-chain graph projection   │
-│ evidence, actions, approvals │   └─────────────────────────────────┘
+│ Postgres + pgvector          │   │ Neo4j (optional, self-hosted)   │
+│ signals, obligations, risks, │──▶│ graph projection (graph-sync);  │
+│ evidence, actions, approvals │   │ Cypher traversal, PG fallback   │
+│                              │   └─────────────────────────────────┘
 │ audit events, evals, reports │
 └───────────────┬──────────────┘
                 │
@@ -92,7 +93,7 @@ Primary demo streams:
 4. **GDELT** — global operational news for corroboration and supplier events. Live connector; rate-limited, hybrid fallback.
 5. **US Federal Register** — trade and supply-chain rules. Live connector.
 
-Each source has a `stream_key`, `connector_key`, jurisdiction, status, last sync, `last_sync_mode`, `last_signal_count`, and a sanitized `last_error`. The seed includes 13 signals across the five streams. The in-process APScheduler job runs the live-capable sources when `ENABLE_SCHEDULER=true`; it is running on Render. n8n remains optional. `DATA_MODE=fixture|hybrid|live` is implemented; a failed hard live run is surfaced as `live_failed`, not a fake healthy sync.
+Each source has a `stream_key`, `connector_key`, jurisdiction, status, last sync, `last_sync_mode`, `last_signal_count`, and a sanitized `last_error`. The seed includes 13 signals across the original five streams; a sixth stream (`trade_feeds`, RSS/Atom connector) and the upload-only "Uploaded documents" source start empty. Uploaded documents (`POST /api/v1/sources/uploads`) become signals with evidence chunks under that source, deduplicated by SHA-256; supplier registries are imported with `POST /api/v1/suppliers/import` (see `docs/API.md`). The in-process APScheduler job runs the live-capable sources when `ENABLE_SCHEDULER=true`; it is running on Render. n8n remains optional. `DATA_MODE=fixture|hybrid|live` is implemented; a failed hard live run is surfaced as `live_failed`, not a fake healthy sync.
 
 See [`DATA_SOURCES.md`](DATA_SOURCES.md).
 
@@ -313,7 +314,7 @@ Current mock-path result: **13/13 cases**, all metrics **1.0**. The golden set a
 | Database | Supabase Postgres + pgvector, Tokyo | Live: migrated and seeded |
 | Auth | Supabase Auth proxy | Live: email/password, JWKS verification, four provisioned accounts, demo login disabled |
 | Report storage | Postgres (default hosted) or Supabase Storage | Live on Postgres; checksum-verified across a Render redeploy; Storage optional |
-| Graph | Neo4j Aura | Optional; pending account |
+| Graph | Postgres (`GRAPH_BACKEND=postgres`) | Hosted pilot uses Postgres. The optional Neo4j backend (`GRAPH_BACKEND=neo4j`, see `docs/GRAPH_RAG.md`) is verified locally against Neo4j 5.26 Community; no hosted Neo4j/Aura instance |
 | Scheduling | In-process APScheduler (`ENABLE_SCHEDULER=true`) | Deployed and verified at `d1f285f50e67`; first cycle GDELT `09:29:36Z` (`fixture_fallback`) and Federal Register `09:30:00Z` (`live`), next run `10:29:36Z` |
 | Monitoring | Sentry + PostHog | Optional keys pending |
 

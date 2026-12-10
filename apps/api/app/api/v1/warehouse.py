@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -22,6 +23,8 @@ from app.db.warehouse import (
 from app.schemas import (
     WarehouseExportIn,
     WarehouseExportOut,
+    WarehouseInsightsOut,
+    WarehousePresetLiteral,
     WarehouseQueryIn,
     WarehouseQueryOut,
     WarehouseSummaryOut,
@@ -107,6 +110,42 @@ async def query(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return WarehouseQueryOut(
         view=payload.view,
+        columns=result.columns,
+        rows=result.rows,
+        row_count=result.row_count,
+        truncated=result.truncated,
+        execution_ms=result.execution_ms,
+        synced_at=warehouse.last_synced_at,
+    )
+
+
+@router.get("/insights", response_model=WarehouseInsightsOut)
+async def insights(
+    session: SessionDep,
+    warehouse: WarehouseDep,
+    _user: CurrentUser,
+    as_of: date | None = None,
+    refresh: bool = False,
+) -> WarehouseInsightsOut:
+    """Signal-volume anomalies, risk-score statistics, supplier concentration and the
+    severity x likelihood matrix, computed over the DuckDB snapshot."""
+    await _sync(session, warehouse, force=refresh)
+    data = await run_in_threadpool(warehouse.insights, as_of)
+    return WarehouseInsightsOut.model_validate(data)
+
+
+@router.get("/views/{view}", response_model=WarehouseQueryOut)
+async def preset_view(
+    view: WarehousePresetLiteral,
+    session: SessionDep,
+    warehouse: WarehouseDep,
+    _user: AnalystUser,
+) -> WarehouseQueryOut:
+    """Read-only GET form of a preset view (same result as ``POST /query``)."""
+    await _sync(session, warehouse, force=False)
+    result = await run_in_threadpool(warehouse.run_preset, view)
+    return WarehouseQueryOut(
+        view=view,
         columns=result.columns,
         rows=result.rows,
         row_count=result.row_count,

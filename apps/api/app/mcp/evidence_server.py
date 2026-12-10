@@ -96,6 +96,7 @@ async def search_evidence_with_graph(query: str, limit: int = 5, hops: int = 2) 
         "query": data.get("query"),
         "mode": data.get("mode"),
         "hops": data.get("hops"),
+        "graph_backend": data.get("graph_backend", "postgres"),
         "traversal_summary": data.get("traversal_summary"),
         "paths": [path.get("description") for path in data.get("paths", [])],
         "entities": [

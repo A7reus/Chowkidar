@@ -33,11 +33,13 @@ from app.db.models import (
     RiskEvidence,
     Signal,
 )
+from app.services import webhooks
 from app.services.scoring import score_risk
 
 
 class PipelineState(TypedDict, total=False):
     source_ids: list[str] | None
+    signal_ids: list[str] | None
     mode: str
     signals: list[dict[str, Any]]
     triage: list[dict[str, Any]]
@@ -222,11 +224,13 @@ class PipelineRunner:
         self,
         source_ids: list[uuid.UUID] | None = None,
         trace_id: str | None = None,
+        signal_ids: list[uuid.UUID] | None = None,
     ) -> PipelineState:
         trace_id = trace_id or f"run-{uuid.uuid4().hex[:12]}"
         graph = self._build_graph()
         initial: PipelineState = {
             "source_ids": [str(source_id) for source_id in source_ids] if source_ids else None,
+            "signal_ids": [str(signal_id) for signal_id in signal_ids] if signal_ids else None,
             "mode": self.mode,
             "trace_id": trace_id,
             "errors": [],
@@ -250,6 +254,9 @@ class PipelineRunner:
         source_ids = state.get("source_ids")
         if source_ids:
             stmt = stmt.where(Signal.source_id.in_([uuid.UUID(value) for value in source_ids]))
+        signal_ids = state.get("signal_ids")
+        if signal_ids:
+            stmt = stmt.where(Signal.id.in_([uuid.UUID(value) for value in signal_ids]))
         signals = list((await self.session.execute(stmt)).scalars().all())
         existing = set(
             (await self.session.execute(select(Obligation.signal_id))).scalars().all()
@@ -710,6 +717,15 @@ class PipelineRunner:
                             "mode": self.mode,
                             "demo": True,
                         },
+                    )
+                    webhooks.risk_created(
+                        self.session,
+                        risk_id=str(risk.id),
+                        title=risk.title,
+                        priority=risk.priority,
+                        score=risk.score,
+                        verification_status=risk.verification_status,
+                        trace_id=state.get("trace_id"),
                     )
                     persisted.append(str(risk.id))
                     action_count += len(risk_data.get("actions", []))

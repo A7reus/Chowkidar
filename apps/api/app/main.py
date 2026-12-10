@@ -13,7 +13,9 @@ from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.db.session import check_database
 from app.db.warehouse import close_warehouse
+from app.graph.neo4j_client import close_store
 from app.services.scheduler import shutdown_scheduler, start_scheduler
+from app.services.webhooks import drain as drain_webhooks
 
 settings = get_settings()
 logger = logging.getLogger("chowkidar")
@@ -49,7 +51,9 @@ async def lifespan(_app: FastAPI):
         logger.exception("scheduler failed to start")
     yield
     shutdown_scheduler()
+    await drain_webhooks(5.0)
     close_warehouse()
+    await close_store()
     logger.info("stopping %s", settings.app_name)
 
 
@@ -78,6 +82,11 @@ app = FastAPI(
         {"name": "reports", "description": "PDF, JSON, and Markdown audit reports"},
         {"name": "pipeline", "description": "LangGraph risk-intelligence pipeline"},
         {"name": "evals", "description": "Golden-set quality evaluation"},
+        {"name": "webhooks", "description": "Outbound webhook status and admin test send"},
+        {
+            "name": "internal",
+            "description": "Machine-to-machine automation routes (X-Internal-Key; 404 when unset)",
+        },
         {"name": "health", "description": "Service health"},
     ],
 )

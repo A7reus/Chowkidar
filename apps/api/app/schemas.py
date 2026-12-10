@@ -404,9 +404,25 @@ class GraphEdge(BaseModel):
     label: str
 
 
+GraphBackend = Literal["postgres", "neo4j"]
+
+
 class GraphOut(BaseModel):
     nodes: list[GraphNode]
     edges: list[GraphEdge]
+    backend: GraphBackend = Field(
+        default="postgres", description="Store that actually served this graph."
+    )
+    backend_note: str | None = Field(
+        default=None,
+        description=(
+            "Why Postgres served the graph although GRAPH_BACKEND=neo4j "
+            "(neo4j_not_configured, neo4j_unreachable, neo4j_error, projection_empty)."
+        ),
+    )
+    projection_synced_at: str | None = Field(
+        default=None, description="When the Neo4j projection was last synced (Neo4j only)."
+    )
 
 
 class SearchResult(BaseModel):
@@ -501,6 +517,16 @@ class GraphRAGResponse(SearchResponse):
     paths: list[GraphRAGPath]
     traversal_summary: str
     hops: int
+    graph_backend: GraphBackend = Field(
+        default="postgres", description="Store that actually ran the multi-hop traversal."
+    )
+    graph_backend_note: str | None = Field(
+        default=None,
+        description=(
+            "Why Postgres ran the traversal although GRAPH_BACKEND=neo4j "
+            "(neo4j_not_configured, neo4j_unreachable, neo4j_error, projection_stale)."
+        ),
+    )
 
 
 class PipelineRunRequest(BaseModel):
@@ -526,6 +552,48 @@ class PipelineRunResponse(BaseModel):
     counts: dict[str, int]
     created_risk_ids: list[uuid.UUID]
     errors: list[str]
+
+
+class SupplierImportRow(BaseModel):
+    row: int
+    status: Literal["created", "updated", "unchanged", "rejected"]
+    name: str = ""
+    country: str | None = None
+    supplier_id: uuid.UUID | None = None
+    reason: str | None = None
+    changed_fields: list[str] = Field(default_factory=list)
+
+
+class SupplierImportReport(BaseModel):
+    dry_run: bool
+    format: Literal["csv", "xlsx"]
+    filename: str
+    sha256: str
+    total_rows: int
+    created: int
+    updated: int
+    unchanged: int
+    rejected: int
+    rows: list[SupplierImportRow]
+
+
+class DocumentUploadResponse(BaseModel):
+    duplicate: bool
+    signal_id: uuid.UUID
+    source_id: uuid.UUID
+    title: str
+    filename: str
+    sha256: str
+    size_bytes: int
+    content_type: str
+    parser: str
+    pages: int | None = None
+    chars: int
+    truncated: bool = False
+    chunks: int
+    message: str
+    pipeline: PipelineRunResponse | None = None
+    pipeline_error: str | None = None
 
 
 class LineageNode(BaseModel):
@@ -635,3 +703,140 @@ class WarehouseExportOut(BaseModel):
     size_bytes: int
     exported_at: datetime
     download_url: str
+
+
+class InternalSourceOut(BaseModel):
+    """A source as automation sees it: addressed by its stable slug (stream_key)."""
+
+    slug: str
+    name: str
+    connector: str
+    live_capable: bool
+    status: str
+    last_sync_mode: str | None = None
+    last_synced_at: datetime | None = None
+
+
+class InternalPipelineRunRequest(BaseModel):
+    mode: Literal["mock", "live"] = "mock"
+    source_slugs: list[str] | None = Field(default=None, max_length=20)
+
+
+class WebhookTargetOut(BaseModel):
+    target: str
+
+
+class WebhookStatusOut(BaseModel):
+    enabled: bool
+    signed: bool
+    targets: list[WebhookTargetOut]
+    events: list[str]
+
+
+class WebhookDeliveryOut(BaseModel):
+    target: str
+    outcome: Literal["delivered", "failed", "refused"]
+    ok: bool
+    attempts: int
+    status_code: int | None = None
+    error: str | None = None
+
+
+class WebhookTestResponse(BaseModel):
+    enabled: bool
+    delivery_id: str | None = None
+    results: list[WebhookDeliveryOut]
+
+
+class SignalAnomalyOut(BaseModel):
+    source: str
+    stream_key: str
+    day: date
+    direction: Literal["spike", "drop"]
+    method: Literal["zscore", "poisson"]
+    observed: int
+    expected: float
+    baseline_days: int
+    baseline_stdev: float | None
+    z_score: float | None
+    p_value: float | None
+    threshold: float
+    explanation: str
+
+
+class SourceVolumeOut(BaseModel):
+    source: str
+    stream_key: str
+    status: Literal["ok", "anomaly", "inactive", "insufficient_history"]
+    days_observed: int
+    total_signals: int
+    latest_count: int
+    baseline_mean: float | None
+    anomaly_count: int
+
+
+class SignalVolumeOut(BaseModel):
+    as_of: date
+    lookback_days: int
+    baseline_window_days: int
+    sources: list[SourceVolumeOut]
+    anomalies: list[SignalAnomalyOut]
+
+
+class ScoreOutlierOut(BaseModel):
+    risk_id: str
+    title: str
+    score: float
+    side: Literal["high", "low"]
+
+
+class ScoreDistributionOut(BaseModel):
+    count: int
+    mean: float | None
+    median: float | None
+    stdev: float | None
+    minimum: float | None
+    maximum: float | None
+    p25: float | None
+    p75: float | None
+    p90: float | None
+    iqr: float | None
+    lower_fence: float | None
+    upper_fence: float | None
+    outliers: list[ScoreOutlierOut]
+
+
+class ConcentrationShareOut(BaseModel):
+    supplier_id: str
+    name: str
+    tier: int | None
+    open_risks: int
+    total_score: float
+    share: float
+
+
+class ConcentrationOut(BaseModel):
+    hhi: float
+    band: Literal["none", "unconcentrated", "moderate", "high"]
+    effective_suppliers: float | None
+    supplier_count: int
+    top_share: float | None
+    shares: list[ConcentrationShareOut]
+
+
+class HeatmapCellOut(BaseModel):
+    severity: str
+    likelihood: str
+    risk_count: int
+    open_count: int
+    max_score: float
+
+
+class WarehouseInsightsOut(BaseModel):
+    as_of: date
+    signal_volume: SignalVolumeOut
+    score_distribution: ScoreDistributionOut
+    concentration: ConcentrationOut
+    heatmap: list[HeatmapCellOut]
+    thresholds: dict[str, float]
+    synced_at: datetime | None

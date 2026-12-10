@@ -9,6 +9,7 @@ from app.api.v1 import (
     dashboard,
     evals,
     graph,
+    internal,
     meta,
     pipeline,
     reports,
@@ -18,6 +19,7 @@ from app.api.v1 import (
     sources,
     suppliers,
     warehouse,
+    webhooks,
 )
 
 api_router = APIRouter()
@@ -36,3 +38,5 @@ api_router.include_router(reports.router)
 api_router.include_router(pipeline.router)
 api_router.include_router(evals.router)
 api_router.include_router(warehouse.router)
+api_router.include_router(webhooks.router)
+api_router.include_router(internal.router)

@@ -117,4 +117,6 @@ def graph_rag_response(result: GraphRAGResult) -> GraphRAGResponse:
             for path in result.paths
         ],
         traversal_summary=result.traversal_summary,
+        graph_backend="neo4j" if result.graph_backend == "neo4j" else "postgres",
+        graph_backend_note=result.graph_backend_note,
     )
