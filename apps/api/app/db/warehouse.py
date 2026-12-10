@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.db.models import AuditEvent, Obligation, Risk, Signal, Source, Supplier
+from app.services import insights as stats
 
 logger = logging.getLogger(__name__)
 
@@ -471,6 +472,63 @@ class AnalyticalWarehouse:
 
     def query_supplier_exposure(self) -> QueryResult:
         return self.run_preset("supplier_exposure")
+
+    # --- Statistical insights ------------------------------------------------
+
+    def daily_signal_counts(self) -> list[tuple[str, str, date, int]]:
+        """Signals per source per day, keyed on publication date (ingest date if unknown)."""
+        with self._lock:
+            rows = self._sandbox.execute(
+                """
+                SELECT source_name, stream_key,
+                       CAST(COALESCE(published_at, ingested_at) AS DATE) AS day,
+                       COUNT(*) AS n
+                FROM warehouse_signals
+                WHERE COALESCE(published_at, ingested_at) IS NOT NULL
+                GROUP BY ALL
+                ORDER BY source_name, day
+                """
+            ).fetchall()
+        return [(str(r[0]), str(r[1]), r[2], int(r[3])) for r in rows]
+
+    def risk_scores(self) -> list[tuple[str, str, float]]:
+        with self._lock:
+            rows = self._sandbox.execute(
+                "SELECT risk_id, title, score FROM warehouse_risks ORDER BY score DESC"
+            ).fetchall()
+        return [(str(r[0]), str(r[1]), float(r[2])) for r in rows]
+
+    def severity_likelihood_matrix(self) -> list[dict[str, Any]]:
+        """Risk counts per (severity, likelihood) cell, across every risk status."""
+        with self._lock:
+            return self._run(
+                self._sandbox,
+                """
+                SELECT severity, likelihood,
+                       COUNT(*) AS risk_count,
+                       COUNT(*) FILTER (WHERE status <> 'closed') AS open_count,
+                       ROUND(MAX(score), 2) AS max_score
+                FROM warehouse_risks
+                GROUP BY ALL
+                ORDER BY severity, likelihood
+                """,
+            ).rows
+
+    def insights(self, as_of: date | None = None) -> dict[str, Any]:
+        """Anomalies, score statistics, concentration and the heat-map matrix."""
+        as_of = as_of or stats.today_utc()
+        anomalies = stats.detect_signal_anomalies(self.daily_signal_counts(), as_of=as_of)
+        distribution = stats.score_distribution(self.risk_scores())
+        concentration = stats.supplier_concentration(self.query_supplier_exposure().rows)
+        return {
+            "as_of": as_of,
+            "signal_volume": stats.to_dict(anomalies),
+            "score_distribution": stats.to_dict(distribution),
+            "concentration": stats.to_dict(concentration),
+            "heatmap": self.severity_likelihood_matrix(),
+            "thresholds": stats.thresholds(),
+            "synced_at": self.last_synced_at,
+        }
 
     def execute_query(self, sql: str) -> QueryResult:
         """Run one read-only SELECT against the sandboxed snapshot."""
