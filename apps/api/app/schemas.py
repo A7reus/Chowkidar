@@ -594,6 +594,102 @@ class DocumentUploadResponse(BaseModel):
     message: str
     pipeline: PipelineRunResponse | None = None
     pipeline_error: str | None = None
+class PipelineRunStarted(BaseModel):
+    run: AgentRunOut
+    events_url: str
+
+
+class PublicModes(BaseModel):
+    auth_mode: str
+    demo_mode: bool
+    llm_mode: str
+    llm_live_ready: bool
+    llm_local_enabled: bool
+    data_mode: str
+    embedding_mode: str
+    rag_contextual_mode: str
+    storage_backend: str
+    live_connectors: list[str]
+    scheduler_enabled: bool
+    scheduler_running: bool
+    scheduler_next_run_at: str | None = None
+
+
+class PublicCounts(BaseModel):
+    sources: int
+    signals: int
+    signals_set_aside: int
+    evidence_chunks: int
+    obligations: int
+    risks: int
+    open_risks: int
+    risks_by_priority: dict[str, int]
+    verified_risks: int
+    remediation_actions: int
+    approvals_pending: int
+    approvals_decided: int
+    reports: int
+    agent_runs: int
+
+
+class PublicEval(BaseModel):
+    name: str
+    total_cases: int
+    passed_cases: int
+    pass_rate: float
+    extraction_accuracy: float
+    citation_coverage: float
+    verifier_pass_rate: float
+    no_legal_advice_rate: float
+    priority_agreement: float
+    generated_at: datetime | None = None
+
+
+class PublicAudit(BaseModel):
+    valid: bool
+    events: int
+    head_prefix: str | None = None
+    last_event_at: datetime | None = None
+
+
+class PublicPipelineRun(BaseModel):
+    status: str
+    mode: str | None = None
+    started_at: datetime
+    finished_at: datetime | None = None
+    counts: dict[str, int] = Field(default_factory=dict)
+
+
+class PublicSourceSync(BaseModel):
+    stream_key: str
+    name: str
+    jurisdiction: str
+    connector_key: str
+    status: str
+    last_sync_mode: str | None = None
+    last_synced_at: datetime | None = None
+
+
+class PublicStatus(BaseModel):
+    """Read-only, unauthenticated aggregates for the public /docs page.
+
+    Counts and modes only: no risk titles, supplier names, quotes, users or
+    error strings.
+    """
+
+    app: str
+    version: str
+    revision: str | None = None
+    status: Literal["ok", "degraded"]
+    database: Literal["ok", "unavailable"]
+    modes: PublicModes
+    counts: PublicCounts | None = None
+    evals: PublicEval | None = None
+    audit: PublicAudit | None = None
+    last_pipeline_run: PublicPipelineRun | None = None
+    sources: list[PublicSourceSync] = Field(default_factory=list)
+    generated_at: datetime
+    cache_seconds: int
 
 
 class LineageNode(BaseModel):

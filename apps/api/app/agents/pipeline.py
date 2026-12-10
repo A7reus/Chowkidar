@@ -1,9 +1,15 @@
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import logging
 import re
+import time
 import uuid
-from datetime import date
-from typing import Any, TypedDict, cast
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
+from typing import Any, Protocol, TypedDict, cast
 
 from langgraph.graph import END, StateGraph
 from sqlalchemy import select
@@ -36,6 +42,8 @@ from app.db.models import (
 from app.services import webhooks
 from app.services.scoring import score_risk
 
+logger = logging.getLogger("chowkidar.pipeline")
+
 
 class PipelineState(TypedDict, total=False):
     source_ids: list[str] | None
@@ -55,6 +63,254 @@ class PipelineState(TypedDict, total=False):
     message: str
     repair_attempts: int
     routing: list[dict[str, Any]]
+
+
+# ---------------------------------------------------------------------------
+# Run events: an in-process pub/sub for live pipeline progress (SSE).
+#
+# The hosted API is a single Render instance, so a process-local bus is
+# enough: the process that runs a pipeline is the one that streams it. With
+# more than one instance, or after a restart, a subscriber can reach a process
+# that never saw the run; the stream endpoint then reports the run as
+# unavailable and the client falls back to polling ``agent_runs``. A
+# multi-instance deployment would put Redis pub/sub or Postgres LISTEN/NOTIFY
+# behind the same interface.
+# ---------------------------------------------------------------------------
+
+PIPELINE_NODES: tuple[str, ...] = (
+    "ingest",
+    "triage",
+    "extract",
+    "map",
+    "score",
+    "remediate",
+    "verify",
+    "repair",
+    "persist",
+)
+
+TERMINAL_EVENT = "done"
+
+
+@dataclass(frozen=True)
+class PipelineEvent:
+    """One event in a run's ordered stream. ``seq`` starts at 1 for each run."""
+
+    run_id: str
+    seq: int
+    type: str
+    data: dict[str, Any]
+    ts: str
+
+    def as_payload(self) -> dict[str, Any]:
+        return {
+            **self.data,
+            "run_id": self.run_id,
+            "seq": self.seq,
+            "type": self.type,
+            "ts": self.ts,
+        }
+
+
+@dataclass
+class _RunChannel:
+    history: list[PipelineEvent] = field(default_factory=list)
+    subscribers: set[asyncio.Queue[PipelineEvent | None]] = field(default_factory=set)
+    closed: bool = False
+    closed_at: float | None = None
+
+
+class PipelineEventBus:
+    """Per-run event history plus live fan-out to subscribers.
+
+    Each run has its own channel keyed by run id, so a subscriber only receives
+    events published for the run it asked for. History is kept for
+    ``retention_seconds`` after the run closes, so late subscribers and
+    reconnects with ``Last-Event-ID`` get a replay.
+    """
+
+    def __init__(
+        self,
+        *,
+        history_limit: int = 500,
+        retention_seconds: float = 900.0,
+        max_runs: int = 64,
+        subscriber_queue_size: int = 1000,
+    ) -> None:
+        self._channels: dict[str, _RunChannel] = {}
+        self.history_limit = history_limit
+        self.retention_seconds = retention_seconds
+        self.max_runs = max_runs
+        self.subscriber_queue_size = subscriber_queue_size
+
+    def open(self, run_id: str) -> None:
+        self._prune()
+        self._channels.setdefault(run_id, _RunChannel())
+
+    def has(self, run_id: str) -> bool:
+        self._prune()
+        return run_id in self._channels
+
+    def active_run_ids(self) -> list[str]:
+        return [run_id for run_id, channel in self._channels.items() if not channel.closed]
+
+    def publish(
+        self, run_id: str, type_: str, data: dict[str, Any] | None = None
+    ) -> PipelineEvent:
+        channel = self._channels.get(run_id)
+        if channel is None:
+            self.open(run_id)
+            channel = self._channels[run_id]
+        if channel.closed:
+            raise RuntimeError(f"run {run_id} is closed")
+        seq = (channel.history[-1].seq if channel.history else 0) + 1
+        event = PipelineEvent(
+            run_id=run_id,
+            seq=seq,
+            type=type_,
+            data=dict(data or {}),
+            ts=datetime.now(UTC).isoformat(),
+        )
+        channel.history.append(event)
+        if len(channel.history) > self.history_limit:
+            del channel.history[: len(channel.history) - self.history_limit]
+        for queue in list(channel.subscribers):
+            try:
+                queue.put_nowait(event)
+            except asyncio.QueueFull:
+                # A subscriber that cannot keep up is dropped; it can
+                # reconnect with Last-Event-ID and replay from history.
+                channel.subscribers.discard(queue)
+                self._end(queue)
+        if type_ == TERMINAL_EVENT:
+            self.close(run_id)
+        return event
+
+    def close(self, run_id: str) -> None:
+        channel = self._channels.get(run_id)
+        if channel is None or channel.closed:
+            return
+        channel.closed = True
+        channel.closed_at = time.monotonic()
+        for queue in list(channel.subscribers):
+            self._end(queue)
+        channel.subscribers.clear()
+
+    def subscribe(
+        self, run_id: str, after_seq: int = 0
+    ) -> tuple[list[PipelineEvent], asyncio.Queue[PipelineEvent | None] | None]:
+        """Return the replay and, while the run is open, a live queue.
+
+        Taking the history snapshot and registering the queue happen in one
+        synchronous step, so no event can fall between the replay and live.
+        Raises ``KeyError`` for a run this process does not know.
+        """
+        channel = self._channels.get(run_id)
+        if channel is None:
+            raise KeyError(run_id)
+        replay = [event for event in channel.history if event.seq > after_seq]
+        if channel.closed:
+            return replay, None
+        queue: asyncio.Queue[PipelineEvent | None] = asyncio.Queue(
+            maxsize=self.subscriber_queue_size
+        )
+        channel.subscribers.add(queue)
+        return replay, queue
+
+    def unsubscribe(self, run_id: str, queue: asyncio.Queue[PipelineEvent | None]) -> None:
+        channel = self._channels.get(run_id)
+        if channel is not None:
+            channel.subscribers.discard(queue)
+
+    def subscriber_count(self, run_id: str) -> int:
+        channel = self._channels.get(run_id)
+        return len(channel.subscribers) if channel else 0
+
+    def reset(self) -> None:
+        for run_id in list(self._channels):
+            self.close(run_id)
+        self._channels.clear()
+
+    @staticmethod
+    def _end(queue: asyncio.Queue[PipelineEvent | None]) -> None:
+        with contextlib.suppress(asyncio.QueueFull):
+            queue.put_nowait(None)
+
+    def _prune(self) -> None:
+        now = time.monotonic()
+        expired = [
+            run_id
+            for run_id, channel in self._channels.items()
+            if channel.closed
+            and channel.closed_at is not None
+            and now - channel.closed_at > self.retention_seconds
+        ]
+        for run_id in expired:
+            self._channels.pop(run_id, None)
+        overflow = len(self._channels) - self.max_runs
+        if overflow > 0:
+            closed = [run_id for run_id, channel in self._channels.items() if channel.closed]
+            for run_id in closed[:overflow]:
+                self._channels.pop(run_id, None)
+
+
+pipeline_events = PipelineEventBus()
+
+EventSink = Callable[[str, dict[str, Any]], None]
+
+
+class NodeFn(Protocol):
+    def __call__(self, state: PipelineState) -> Awaitable[dict[str, Any]]: ...
+
+
+def _tally(items: list[dict[str, Any]], key: str) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for item in items:
+        value = str(item.get(key) or "unknown")
+        counts[value] = counts.get(value, 0) + 1
+    return counts
+
+
+def summarize_node(node: str, state: PipelineState, update: dict[str, Any]) -> dict[str, Any]:
+    """Aggregate counts for a finished node: no titles, quotes or names."""
+    summary: dict[str, Any] = {}
+    if node == "ingest":
+        signals = update.get("signals", [])
+        summary["signals"] = len(signals)
+        summary["new_signals"] = sum(1 for signal in signals if not signal.get("has_obligation"))
+    elif node == "triage":
+        decisions = update.get("triage", [])
+        summary["screened"] = len(decisions)
+        summary["set_aside"] = sum(1 for item in decisions if not item.get("relevant", True))
+    elif node == "extract":
+        summary["obligations"] = len(update.get("extracted", []))
+    elif node == "map":
+        summary["risks"] = len(update.get("mapped", []))
+    elif node == "score":
+        scored = update.get("scored", [])
+        summary["risks"] = len(scored)
+        summary["priorities"] = _tally(scored, "priority")
+    elif node == "remediate":
+        remediated = update.get("remediated", [])
+        summary["risks"] = len(remediated)
+        summary["actions"] = sum(len(risk.get("actions", [])) for risk in remediated)
+    elif node == "verify":
+        summary["statuses"] = _tally(update.get("verified", []), "verification_status")
+        summary["attempt"] = int(state.get("repair_attempts", 0))
+    elif node == "repair":
+        summary["attempt"] = int(update.get("repair_attempts", 0))
+        summary["repaired"] = sum(
+            1
+            for risk in state.get("verified", [])
+            if risk.get("verification_status") != "verified"
+        )
+    elif node == "persist":
+        summary["counts"] = dict(update.get("counts", {}))
+    if "errors" in update:
+        summary["errors_added"] = max(
+            0, len(update.get("errors", [])) - len(state.get("errors", []))
+        )
+    return summary
 
 
 def _normalize(text: str) -> str:
@@ -177,8 +433,15 @@ def _parse_date(value: Any) -> date | None:
 
 
 class PipelineRunner:
-    def __init__(self, session: AsyncSession, actor: UserContext, mode: str = "mock") -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        actor: UserContext,
+        mode: str = "mock",
+        on_event: EventSink | None = None,
+    ) -> None:
         self.session = session
+        self.on_event = on_event
         self.actor = actor
         self.settings = get_settings()
         self.llm = get_llm_client()
@@ -192,15 +455,19 @@ class PipelineRunner:
 
     def _build_graph(self):
         graph = StateGraph(PipelineState)
-        graph.add_node("ingest", self._ingest)
-        graph.add_node("triage", self._triage)
-        graph.add_node("extract", self._extract)
-        graph.add_node("map", self._map)
-        graph.add_node("score", self._score)
-        graph.add_node("remediate", self._remediate)
-        graph.add_node("verify", self._verify)
-        graph.add_node("repair", self._repair)
-        graph.add_node("persist", self._persist)
+        nodes = {
+            "ingest": self._ingest,
+            "triage": self._triage,
+            "extract": self._extract,
+            "map": self._map,
+            "score": self._score,
+            "remediate": self._remediate,
+            "verify": self._verify,
+            "repair": self._repair,
+            "persist": self._persist,
+        }
+        for name, fn in nodes.items():
+            graph.add_node(name, self._instrument(name, fn))
         graph.set_entry_point("ingest")
         graph.add_edge("ingest", "triage")
         graph.add_edge("triage", "extract")
@@ -216,6 +483,54 @@ class PipelineRunner:
         graph.add_edge("repair", "verify")
         graph.add_edge("persist", END)
         return graph.compile()
+
+    def _emit(self, type_: str, data: dict[str, Any]) -> None:
+        if self.on_event is None:
+            return
+        try:
+            self.on_event(type_, data)
+        except Exception:  # noqa: BLE001 - progress events must never break a run
+            logger.warning("pipeline progress event %s was not published", type_, exc_info=True)
+
+    def _instrument(
+        self,
+        name: str,
+        fn: NodeFn,
+    ) -> NodeFn:
+        """Wrap a graph node so it reports start, finish and failure as events."""
+
+        async def node(state: PipelineState) -> dict[str, Any]:
+            started = time.perf_counter()
+            self._emit("node_started", {"node": name})
+            try:
+                update = await fn(state)
+            except Exception as exc:
+                self._emit(
+                    "node_failed",
+                    {
+                        "node": name,
+                        "error": type(exc).__name__,
+                        "duration_ms": int((time.perf_counter() - started) * 1000),
+                    },
+                )
+                raise
+            delay_ms = self.settings.pipeline_node_delay_ms
+            if delay_ms and self.on_event is not None:
+                # Local demo pacing only (default 0). Mock nodes finish in
+                # milliseconds; this keeps each stage visible on the strip.
+                await asyncio.sleep(delay_ms / 1000)
+            self._emit(
+                "node_finished",
+                {
+                    "node": name,
+                    "duration_ms": int((time.perf_counter() - started) * 1000),
+                    **summarize_node(name, state, update),
+                },
+            )
+            return update
+
+        node.__name__ = f"{name}_node"
+        return node
 
     def _route_after_verify(self, state: PipelineState) -> str:
         return route_after_verify(state, self.settings.pipeline_max_repair_attempts)
