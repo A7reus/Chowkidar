@@ -39,12 +39,26 @@ CREDENTIALS = Path(
 DEFAULT_API = "https://chowkidar-api.onrender.com"
 DEFAULT_WEB = ["https://ch0wkidar.netlify.app", "https://chowkidar-wheat.vercel.app"]
 ROLES = ("admin", "analyst", "approver", "viewer")
+# Render's edge (Cloudflare) answers bursts from one IP with 429 and a
+# "Just a moment..." challenge page. Pace requests to stay under it.
+REQUEST_SPACING_SECONDS = float(os.getenv("PREFLIGHT_SPACING", "1.5"))
+_last_request = 0.0
 
 GREEN, YELLOW, RED, DIM, RESET = "\033[32m", "\033[33m", "\033[31m", "\033[2m", "\033[0m"
 if not sys.stdout.isatty():
     GREEN = YELLOW = RED = DIM = RESET = ""
 
 results: list[tuple[str, str, str]] = []
+
+
+def throttled(status: int, payload: Any) -> bool:
+    return status == 429 or (isinstance(payload, str) and "Just a moment" in payload)
+
+
+def describe(status: int, payload: Any, ok_detail: str) -> str:
+    if throttled(status, payload):
+        return "HTTP 429 from Render's edge (rate-limited IP); wait a few minutes and re-run"
+    return ok_detail if status == 200 else f"HTTP {status}"
 
 
 def record(status: str, name: str, detail: str = "") -> None:
@@ -62,6 +76,11 @@ def request(
     headers: dict[str, str] | None = None,
     timeout: float = 30,
 ) -> tuple[int, Any, dict[str, str]]:
+    global _last_request
+    wait = REQUEST_SPACING_SECONDS - (time.monotonic() - _last_request)
+    if wait > 0:
+        time.sleep(wait)
+    _last_request = time.monotonic()
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method)
     req.add_header("Accept", "application/json")
@@ -236,32 +255,49 @@ def main() -> int:
 
     status, graph = get("analyst", "/search/graph?q=" + urllib.parse.quote("SinoFab ownership") + "&hops=2")
     paths = graph.get("paths", []) if isinstance(graph, dict) else []
-    record("PASS" if status == 200 and paths else "FAIL", "Graph RAG search", f"{len(paths)} traversal paths")
+    record(
+        "PASS" if status == 200 and paths else "FAIL",
+        "Graph RAG search",
+        describe(status, graph, f"{len(paths)} traversal paths"),
+    )
 
     status, evals = get("analyst", "/evals/summary")
     if status == 200 and isinstance(evals, dict):
         passed, total = evals.get("passed_cases"), evals.get("total_cases")
         record("PASS" if total and passed == total else "FAIL", "evals", f"{passed}/{total} golden cases")
     else:
-        record("FAIL", "evals", f"HTTP {status}")
+        record("FAIL", "evals", describe(status, evals, ""))
 
     status, approvals = get("approver", "/approvals?status=pending") if "approver" in tokens else (0, None)
     pending = len(items(approvals))
-    record("PASS" if status == 200 and pending else "WARN", "approval queue", f"{pending} pending for the approver demo")
+    record(
+        "PASS" if status == 200 and pending else ("WARN" if status == 200 else "FAIL"),
+        "approval queue",
+        describe(status, approvals, f"{pending} pending for the approver demo"),
+    )
 
     status, audit = get("admin", "/audit/verify") if "admin" in tokens else (0, None)
     valid = isinstance(audit, dict) and (audit.get("valid") is True or audit.get("ok") is True)
-    record("PASS" if status == 200 and valid else "FAIL", "audit hash chain", json.dumps(audit)[:100] if audit else f"HTTP {status}")
+    record(
+        "PASS" if status == 200 and valid else "FAIL",
+        "audit hash chain",
+        describe(status, audit, f"valid, {audit.get('events')} events" if valid else json.dumps(audit)[:100]),
+    )
 
-    status, _reports = get("analyst", "/reports")
-    record("PASS" if status == 200 else "FAIL", "reports list", f"HTTP {status}")
+    status, reports = get("analyst", "/reports")
+    record("PASS" if status == 200 else "FAIL", "reports list", describe(status, reports, "HTTP 200"))
 
     if "viewer" in tokens:
-        status, _, _ = request(
+        status, denied, _ = request(
             "POST", f"{v1}/pipeline/run", token=tokens.get("viewer") or None,
             headers=auth_headers.get("viewer"), body={"mode": "mock"},
         )
-        record("PASS" if status == 403 else "FAIL", "viewer cannot run pipeline", f"HTTP {status}")
+        detail = (
+            describe(status, denied, "")
+            if throttled(status, denied)
+            else f"HTTP {status}"
+        )
+        record("PASS" if status == 403 else "FAIL", "viewer cannot run pipeline", detail)
     return summary()
 
 
