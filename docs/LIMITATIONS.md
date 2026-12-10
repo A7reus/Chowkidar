@@ -1,8 +1,8 @@
 # Chowkidar — Limitations
 
-**Last updated:** 2026-10-27
+**Last updated:** 2026-12-10 (finals update below; sections 1–n are from 2026-10-27)
 
-**Status:** Honest inventory for the preliminary submission. This file takes
+**Status:** Honest inventory, first written for the preliminary submission. This file takes
 precedence over any optimistic wording elsewhere.
 
 Chowkidar is a working, seeded pilot with a live Supabase-authenticated
@@ -10,6 +10,38 @@ deployment. It is not a commercial SaaS, a live regulatory feed, or a substitute
 for legal counsel. The list below records what is **not** built, what is **not
 enabled**, and what is **pilot-only**, so judges and future maintainers can
 calibrate the claims.
+
+## Finals update (2026-12-10)
+
+These items were added after the preliminary round in PRs #7–#10. Each is built
+and tested, and each becomes live on the hosted pilot only once its PR is merged
+and deployed.
+
+- **Relevance triage is rule-first.** The weighted term lists are hand-written
+  for an apparel exporter. The model reviews only borderline cases, and only in
+  live mode; otherwise borderline signals follow the rules. A new company profile
+  needs new term lists, and the rules can miss a relevant notice that uses none
+  of the listed words.
+- **Contextual retrieval depends on quota.** On the Gemini free tier, Gemini
+  3.5 Flash allows **20 requests per model per day**. Chunks whose context
+  call fails keep the template header and record `contextual_fallback`;
+  `make refresh-evidence` fills them in later, and local Ollama can write them.
+  On the seeded corpus, 8 of 14 contexts came from Gemini and 6 from local
+  `qwen2.5:3b`.
+- **Semantic chunking rarely fires on the seeded corpus.** Sections no longer
+  than the chunk size stay whole, and most demo excerpts are short.
+- **The retrieval eval is small.** MRR@5 rose from 0.667 to 1.000 on 5
+  paraphrase queries over 14 chunks. That shows the effect but is not a
+  benchmark.
+- **Hosted embeddings call Gemini at query time.** If the call fails, search
+  falls back to hash vectors and reports `mode=mock`, while stored vectors stay
+  Gemini, so vector ranking degrades and full-text search carries the result.
+- **Fetch MCP enrichment is opt-in** (`MCP_FETCH_ENABLED=false` by default).
+  It respects robots.txt, so some regulators refuse it (federalregister.gov
+  returned `502`). The fetched text is stored beside the evidence and is not
+  used for extraction.
+- **The hosted reset is manual.** `make reset-hosted` replaces all pilot data,
+  including the audit log, after a typed host confirmation. Take a backup first.
 
 > **Current hosted state (2026-10-27):** live connectors, hybrid modes, the
 > bounded repair loop, and the scheduler are deployed and enabled on Render.
