@@ -261,3 +261,67 @@ PY
 ```
 
 A full MCP client test (list tools, call tools, read resource) is part of the manual QA checklist; the server itself is covered by API contract tests and startup smoke tests.
+
+---
+
+## MCP servers we USE (third-party)
+
+The servers above are ones Chowkidar **builds**. Chowkidar also **consumes** one
+third-party MCP server: the API itself is the MCP host/client.
+
+| Field | Value |
+|---|---|
+| Server | Fetch (`mcp-server-fetch` on PyPI, server name `mcp-fetch`) |
+| Vendor | Official MCP reference servers ([modelcontextprotocol/servers](https://github.com/modelcontextprotocol/servers), `src/fetch`) |
+| Host / client | Chowkidar API, via the MCP Python SDK (`mcp.client.stdio.stdio_client` + `ClientSession`) in `apps/api/app/mcp/clients/fetch_client.py` |
+| Transport | stdio; the API spawns `python -m mcp_server_fetch` as a subprocess per request |
+| Tools called | 1: `fetch` (arguments `url`, `max_length`) |
+| Product path | `POST /api/v1/signals/{signal_id}/enrich` (analyst or admin; rate-limited; audited) |
+| Opt-in | `MCP_FETCH_ENABLED=false` by default; disabled returns `409` and spawns nothing |
+| Permission boundary | Read-only HTTP GET of public `http`/`https` URLs. See the guards below |
+
+What the endpoint does: it fetches the signal's stored source URL through the
+`fetch` tool and saves the page text (markdown) under the signal's
+`metadata.enrichment` with provenance: `via: "mcp:fetch"`, server name and
+version, transport, tool, `fetched_at`, `chars`, `truncated` and `elapsed_ms`.
+It writes a `signal.enriched` audit event. It never changes `raw_text`, which
+stays the cited evidence the pipeline extracts and quotes from. The enrichment
+text is not passed to the LLM pipeline. A refused URL returns `422`, a timeout
+`504`, and any other failure `502`. Failures are audited as
+`signal.enrich_failed`. The endpoint never reports success for a failed fetch.
+In a live check against seeded signal URLs, `dhs.gov` fetched successfully.
+`federalregister.gov` was refused by its robots.txt and EUR-Lex returned HTML
+the server could not simplify. Both came back as audited `502`s.
+
+Guards, in order:
+
+1. **SSRF allowlist** (in Chowkidar, before spawning): `http`/`https` only, no
+   embedded credentials, no `localhost`. The host must resolve only to public
+   addresses: private, loopback, link-local (including `169.254.169.254`),
+   multicast, reserved and IPv4-mapped equivalents are refused.
+2. **Server-side guard**: Chowkidar never passes `--allow-private-ips`, so the
+   Fetch server's own private-address check stays on and re-checks at connect
+   time, which also covers DNS rebinding. Chowkidar never passes
+   `--ignore-robots-txt`, so robots.txt is honoured. `--no-readability-js` keeps
+   the server from starting Node.js.
+3. **Limits**: `MCP_FETCH_TIMEOUT_SECONDS` caps the whole session (spawn,
+   handshake and call) and is also passed as `--timeout-ms`.
+   `MCP_FETCH_MAX_CHARS` is sent as `max_length` and enforced again on the
+   result.
+4. **Untrusted content**: fetched text goes through the same PII redaction the
+   LLM gateway and verifier use (`app.core.security.redact_pii`). Prompt-injection markers
+   (`has_prompt_injection`) are flagged as `prompt_injection_suspected`.
+
+Try it:
+
+```bash
+make mcp-fetch-smoke          # real round trip to https://example.com (network)
+# or, with the API running and MCP_FETCH_ENABLED=true:
+curl -s -X POST -H 'X-Demo-Role: analyst' \
+  http://localhost:8000/api/v1/signals/<signal_id>/enrich
+```
+
+Tests: `apps/api/tests/test_mcp_fetch_client.py` covers success, disabled,
+timeout, tool error, the SSRF guard and role gating with a mocked MCP session.
+The opt-in test that really spawns the server (`RUN_MCP_FETCH_INTEGRATION=1`)
+is run by `make mcp-fetch-smoke`.
