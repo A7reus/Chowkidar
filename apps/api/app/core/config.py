@@ -24,6 +24,12 @@ def _project_root() -> Path:
 
 ROOT_DIR = _project_root()
 
+# Values shipped in examples; treated as "unset" so a copied example never
+# opens the internal automation routes.
+INTERNAL_KEY_PLACEHOLDERS = frozenset(
+    {"change-me-internal", "replace-with-a-random-internal-key", "change-me"}
+)
+
 
 def _ollama_name(model: str) -> str:
     """Normalise a local model id to LiteLLM's ``ollama/<tag>`` form."""
@@ -118,11 +124,20 @@ class Settings(BaseSettings):
     neo4j_password: str = "chowkidar-dev"
     neo4j_database: str = "neo4j"
 
-    internal_api_key: str = "change-me-internal"
+    # Machine-to-machine key for /api/v1/internal/* (n8n and other automation).
+    # Empty, or one of the documented placeholders, disables those routes (404).
+    internal_api_key: str = ""
     enable_scheduler: bool = False
     scheduler_interval_minutes: int = 60
     scheduler_run_on_start: bool = False
     n8n_api_url: str = "http://localhost:5678"
+
+    # Outbound webhooks. Off unless WEBHOOK_URLS is set (comma-separated).
+    # WEBHOOK_SECRET signs every delivery with HMAC-SHA256 (see docs/AUTOMATION.md).
+    webhook_urls: str = ""
+    webhook_secret: str = ""
+    webhook_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
+    webhook_max_attempts: int = Field(default=3, ge=1, le=5)
 
     live_connector_timeout_seconds: int = 25
     live_connector_max_records: int = 10
@@ -205,6 +220,24 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def webhook_url_list(self) -> list[str]:
+        return [url.strip() for url in self.webhook_urls.split(",") if url.strip()]
+
+    @property
+    def webhooks_enabled(self) -> bool:
+        return bool(self.webhook_url_list)
+
+    @property
+    def internal_api_enabled(self) -> bool:
+        """The internal automation routes exist only with a real, non-placeholder key."""
+        key = self.internal_api_key.strip()
+        return bool(key) and key not in INTERNAL_KEY_PLACEHOLDERS
+
+    @property
+    def is_local_dev(self) -> bool:
+        return self.app_env.lower() in {"development", "dev", "local", "test"}
 
     @property
     def ollama_model_suite_list(self) -> list[str]:

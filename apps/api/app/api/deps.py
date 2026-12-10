@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, status
@@ -110,8 +111,17 @@ ApproverUser = Annotated[UserContext, Depends(require_roles(Role.ADMIN, Role.APP
 def require_internal_key(
     x_internal_key: Annotated[str | None, Header(alias="X-Internal-Key")] = None,
 ) -> bool:
+    """Guard for machine-to-machine automation routes (n8n and similar).
+
+    The routes do not exist (404) until INTERNAL_API_KEY is set to a real value,
+    and the presented key is compared in constant time.
+    """
     settings = get_settings()
-    if not x_internal_key or x_internal_key != settings.internal_api_key:
+    if not settings.internal_api_enabled:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+    presented = (x_internal_key or "").encode("utf-8")
+    expected = settings.internal_api_key.strip().encode("utf-8")
+    if not presented or not hmac.compare_digest(presented, expected):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid internal automation key",
