@@ -1,4 +1,4 @@
-.PHONY: retrieval-eval refresh-evidence setup services-up services-down migrate seed api web dev demo test e2e lint typecheck fmt evals api-types mcp mcp-http mcp-risk mcp-risk-http mcp-evidence mcp-evidence-http mcp-tunnel ollama-pull ollama-pull-all test-local-models scrape-bulletins docker check reset
+.PHONY: setup services-up services-down migrate seed api web dev demo test e2e lint typecheck fmt evals api-types mcp mcp-http mcp-risk mcp-risk-http mcp-evidence mcp-evidence-http mcp-tunnel ollama-pull ollama-pull-all test-local-models scrape-bulletins docker check reset
 
 setup:
 	pnpm install
@@ -55,6 +55,7 @@ fmt:
 	cd apps/api && uv run ruff format .
 	pnpm exec prettier --write "**/*.{ts,tsx,js,jsx,json,md,css}"
 
+.PHONY: retrieval-eval refresh-evidence
 retrieval-eval:
 	cd apps/api && uv run python -m scripts.retrieval_eval
 
