@@ -86,7 +86,7 @@ def test_llm_live_ready_accepts_a_local_ollama_runtime_without_cloud_keys() -> N
 
 
 def test_llm_local_only_requires_ollama_enabled() -> None:
-    with pytest.raises(ValidationError, match="OLLAMA_ENABLED"):
+    with pytest.raises(ValidationError, match="OLLAMA_ENABLED or LLAMACPP_ENABLED"):
         _settings(llm_mode="live", llm_local_only=True)
 
 
