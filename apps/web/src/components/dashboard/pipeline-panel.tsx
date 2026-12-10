@@ -32,6 +32,7 @@ type PipelinePanelProps = {
 
 export function PipelinePanel({ summary, latestRun, canRun, running, onRun }: PipelinePanelProps) {
   const t = useTranslations("dashboard");
+  const common = useTranslations("common");
   const output = (latestRun?.output ?? {}) as Record<string, unknown>;
   const counts = (output.counts && typeof output.counts === "object" ? output.counts : {}) as Record<
     string,
@@ -51,49 +52,49 @@ export function PipelinePanel({ summary, latestRun, canRun, running, onRun }: Pi
       label: t("stepIngest"),
       icon: Database,
       value: hasRun ? (counts.signals ?? 0) : summary.signals_last_7_days,
-      unit: "signals",
+      unit: t("unitSignals"),
       done: hasRun,
     },
     {
       label: t("stepExtract"),
       icon: ScanSearch,
       value: hasRun ? (counts.candidate_signals ?? 0) : "—",
-      unit: "candidates",
+      unit: t("unitCandidates"),
       done: hasRun,
     },
     {
       label: t("stepMap"),
       icon: Waypoints,
       value: hasRun ? (counts.obligations ?? 0) : "—",
-      unit: "obligations",
+      unit: t("unitObligations"),
       done: hasRun,
     },
     {
       label: t("stepScore"),
       icon: Gauge,
       value: hasRun ? (counts.risks ?? 0) : summary.total_risks,
-      unit: hasRun ? "new risks" : "in register",
+      unit: hasRun ? t("unitNewRisks") : t("unitInRegister"),
       done: hasRun,
     },
     {
       label: t("stepRemediate"),
       icon: Wrench,
       value: hasRun ? (counts.actions ?? 0) : "—",
-      unit: "draft actions",
+      unit: t("unitDraftActions"),
       done: hasRun,
     },
     {
       label: t("stepVerify"),
       icon: ShieldCheck,
       value: verification ?? `${summary.verified_evidence_rate}%`,
-      unit: verification != null ? "verified" : "evidence rate",
+      unit: verification != null ? t("unitVerified") : t("unitEvidenceRate"),
       done: hasRun,
     },
     {
       label: t("stepRepair"),
       icon: RefreshCw,
       value: hasRun ? (repairs ?? 0) : "—",
-      unit: "bounded repairs",
+      unit: t("unitRepairs"),
       done: hasRun,
     },
   ];
@@ -121,7 +122,7 @@ export function PipelinePanel({ summary, latestRun, canRun, running, onRun }: Pi
                 onClick={() => onRun("mock")}
                 loading={running}
                 disabled={!canRun}
-                title={canRun ? "Run the agent pipeline" : "Analyst or admin access required"}
+                title={canRun ? t("runPipelineTitle") : common("analystRequired")}
               >
                 {!canRun ? <Lock /> : <Sparkles />}
                 {running ? t("running") : t("runPipeline")}
@@ -179,7 +180,7 @@ export function PipelinePanel({ summary, latestRun, canRun, running, onRun }: Pi
               </span>
             </div>
           ) : (
-            <span className="text-[9px] text-muted-2">LangGraph · 7 stages + bounded repair</span>
+            <span className="text-[9px] text-muted-2">{t("pipelineStages")}</span>
           )}
         </div>
       </div>

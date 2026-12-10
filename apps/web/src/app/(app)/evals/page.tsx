@@ -56,6 +56,7 @@ function metricTone(value: number, gate: number) {
 }
 
 function MetricCard({ metric }: { metric: Metric }) {
+  const t = useTranslations("evals");
   const tone = metricTone(metric.value, metric.gate);
   const Icon = metric.icon;
   const passing = metric.value >= metric.gate;
@@ -67,7 +68,7 @@ function MetricCard({ metric }: { metric: Metric }) {
         </div>
         <span className={cn("flex items-center gap-1 text-[9px]", passing ? "text-emerald-300" : "text-amber-300")}>
           {passing ? <CheckCircle2 className="size-3" /> : <AlertTriangle className="size-3" />}
-          gate {Math.round(metric.gate * 100)}%
+          {t("gate", { percent: Math.round(metric.gate * 100) })}
         </span>
       </div>
       <p className="mt-3 font-display text-2xl font-semibold tracking-tight text-slate-100">
@@ -81,6 +82,7 @@ function MetricCard({ metric }: { metric: Metric }) {
 }
 
 function CaseResultRow({ result }: { result: EvalCaseResult }) {
+  const t = useTranslations("evals");
   return (
     <TableRow className="border-border-soft/70">
       <TableCell className="py-3">
@@ -97,7 +99,7 @@ function CaseResultRow({ result }: { result: EvalCaseResult }) {
           )}
         >
           {result.passed ? <CheckCircle2 className="size-2.5" /> : <XCircle className="size-2.5" />}
-          {result.passed ? "Pass" : "Fail"}
+          {result.passed ? t("pass") : t("fail")}
         </span>
       </TableCell>
       <TableCell className="hidden sm:table-cell">
@@ -108,18 +110,18 @@ function CaseResultRow({ result }: { result: EvalCaseResult }) {
       <TableCell className="hidden md:table-cell">
         <span className={cn("flex items-center gap-1 text-[10px]", result.verifier_pass ? "text-emerald-300" : "text-rose-300")}>
           {result.verifier_pass ? <CheckCircle2 className="size-3" /> : <XCircle className="size-3" />}
-          {result.verifier_pass ? "Accepted" : "Flagged"}
+          {result.verifier_pass ? t("accepted") : t("flagged")}
         </span>
       </TableCell>
       <TableCell className="hidden lg:table-cell">
         <span className={cn("flex items-center gap-1 text-[10px]", result.no_legal_advice ? "text-emerald-300" : "text-rose-300")}>
           {result.no_legal_advice ? <ShieldCheck className="size-3" /> : <CircleSlash2 className="size-3" />}
-          {result.no_legal_advice ? "Clear" : "Blocked"}
+          {result.no_legal_advice ? t("clear") : t("blocked")}
         </span>
       </TableCell>
       <TableCell className="max-w-[280px]">
         {result.notes.length === 0 ? (
-          <span className="text-[10px] text-muted-2">All checks passed.</span>
+          <span className="text-[10px] text-muted-2">{t("allChecksPassed")}</span>
         ) : (
           <ul className="space-y-0.5">
             {result.notes.map((note) => (
@@ -141,23 +143,23 @@ function ModelStack({ summary }: { summary: EvalSummary }) {
   const live = meta.data?.llm_mode === "live";
   const stack = [
     {
-      role: "Extraction",
+      role: t("roleExtraction"),
       model: "Gemini Flash",
-      note: "Obligation + citation extraction",
+      note: t("noteExtraction"),
       icon: ScanText,
       tone: "border-sky-400/20 bg-sky-400/10 text-sky-300",
     },
     {
-      role: "Classification",
+      role: t("roleClassification"),
       model: "Groq GPT-OSS 120B",
-      note: "Risk mapping and remediation drafts",
+      note: t("noteClassification"),
       icon: BrainCircuit,
       tone: "border-violet-400/20 bg-violet-400/10 text-violet-300",
     },
     {
-      role: "Verification",
+      role: t("roleVerification"),
       model: "Gemini Pro",
-      note: "Citation and language guard",
+      note: t("noteVerification"),
       icon: BadgeCheck,
       tone: "border-teal-400/20 bg-teal-400/10 text-teal-300",
     },
@@ -175,7 +177,7 @@ function ModelStack({ summary }: { summary: EvalSummary }) {
               : "border-amber-400/20 bg-amber-400/10 text-amber-200",
           )}
         >
-          {live ? "Live mode" : "Mock mode"}
+          {live ? t("liveMode") : t("mockMode")}
         </span>
       </div>
       <p className="mt-1.5 text-[10px] leading-relaxed text-muted">{t("stackBody")}</p>
@@ -200,15 +202,15 @@ function ModelStack({ summary }: { summary: EvalSummary }) {
       </div>
       <div className="mt-3 rounded-lg border border-border-soft bg-[#060d18]/60 p-2.5">
         <div className="flex items-center justify-between text-[9px]">
-          <span className="text-muted-2">Retrieval</span>
+          <span className="text-muted-2">{t("retrieval")}</span>
           <span className="font-mono text-[8px] text-slate-300">BGE-M3 + pgvector + FTS</span>
         </div>
         <div className="mt-1 flex items-center justify-between text-[9px]">
-          <span className="text-muted-2">Golden set</span>
+          <span className="text-muted-2">{t("goldenSet")}</span>
           <span className="font-mono text-[8px] text-slate-300">{summary.name}</span>
         </div>
         <div className="mt-1 flex items-center justify-between text-[9px]">
-          <span className="text-muted-2">Cases</span>
+          <span className="text-muted-2">{t("casesLabel")}</span>
           <span className="font-mono text-[8px] text-slate-300">
             {summary.passed_cases} / {summary.total_cases}
           </span>
@@ -220,6 +222,7 @@ function ModelStack({ summary }: { summary: EvalSummary }) {
 
 export default function EvalsPage() {
   const t = useTranslations("evals");
+  const nav = useTranslations("nav");
   const { canViewEvals } = usePermissions();
   const evals = useEvals(canViewEvals);
   const runEvals = useRunEvals();
@@ -227,11 +230,15 @@ export default function EvalsPage() {
   if (!canViewEvals) {
     return (
       <div className="space-y-5">
-        <PageHeader eyebrow="Governance · Quality" title={t("title")} description={t("subtitle")} />
+        <PageHeader
+          eyebrow={`${nav("governance")} · ${t("quality")}`}
+          title={t("title")}
+          description={t("subtitle")}
+        />
         <AccessDenied
           role="analyst"
           title={t("restricted")}
-          body="Evaluations are restricted to Analyst and Admin accounts. This account can use the rest of the pilot workspace."
+          body={t("restrictedBody")}
           label={t("switchAnalyst")}
         />
       </div>
@@ -253,7 +260,7 @@ export default function EvalsPage() {
       value: summary.extraction_accuracy,
       gate: 0.9,
       icon: ScanText,
-      description: "Expected obligation keyword is present in extracted text.",
+      description: t("extractionDesc"),
     },
     {
       key: "citation",
@@ -261,7 +268,7 @@ export default function EvalsPage() {
       value: summary.citation_coverage,
       gate: 1,
       icon: FileCheck2,
-      description: "Every quoted evidence passage appears verbatim in the source.",
+      description: t("citationDesc"),
     },
     {
       key: "verifier",
@@ -269,7 +276,7 @@ export default function EvalsPage() {
       value: summary.verifier_pass_rate,
       gate: 0.9,
       icon: ShieldCheck,
-      description: "Evidence-first verifier accepts the record or sends it to review.",
+      description: t("verifierDesc"),
     },
     {
       key: "noAdvice",
@@ -277,7 +284,7 @@ export default function EvalsPage() {
       value: summary.no_legal_advice_rate,
       gate: 1,
       icon: CircleSlash2,
-      description: "Prohibited legal-advice language is absent from generated copy.",
+      description: t("noAdviceDesc"),
     },
     {
       key: "priority",
@@ -285,19 +292,19 @@ export default function EvalsPage() {
       value: summary.priority_agreement,
       gate: 0.9,
       icon: FlaskConical,
-      description: "Deterministic score lands in the expected priority band.",
+      description: t("priorityDesc"),
     },
   ];
 
   const run = () => {
     runEvals.mutate(undefined, {
       onSuccess: (result) => {
-        toast.success("Evaluation run complete", {
-          description: `${result.passed_cases} of ${result.total_cases} golden cases passed.`,
+        toast.success(t("runComplete"), {
+          description: t("runCompleteBody", { passed: result.passed_cases, total: result.total_cases }),
         });
       },
       onError: (error) => {
-        toast.error("Evaluation run failed", {
+        toast.error(t("runFailed"), {
           description: error instanceof Error ? error.message : undefined,
         });
       },
@@ -306,11 +313,11 @@ export default function EvalsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Governance · Quality" title={t("title")} description={t("subtitle")}>
+      <PageHeader eyebrow={`${nav("governance")} · ${t("quality")}`} title={t("title")} description={t("subtitle")}>
         <Button variant="secondary" asChild>
           <Link href="/reports">
             <ArrowUpRight />
-            Audit pack
+            {t("auditPack")}
           </Link>
         </Button>
         <Button onClick={run} loading={runEvals.isPending}>
@@ -342,28 +349,28 @@ export default function EvalsPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-display text-lg font-semibold text-slate-100">
-                  {allPassed ? "All golden cases pass" : "Golden set needs review"}
+                  {allPassed ? t("allPass") : t("needsReview")}
                 </h2>
                 <StatusBadge status={allPassed ? "completed" : "degraded"} />
               </div>
               <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-muted">
                 {allPassed
-                  ? "Extraction, citation grounding, verification, priority agreement, and the legal-advice guard all cleared every case."
-                  : `${summary.total_cases - summary.passed_cases} case(s) failed one or more quality gates. Inspect the notes below before shipping a model or prompt change.`}
+                  ? t("allPassBody")
+                  : t("failedBody", { count: summary.total_cases - summary.passed_cases })}
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-3 text-[9px] text-muted-2">
                 <span>{t("lastRun")}: {formatDate(summary.generated_at, "dd MMM yyyy, HH:mm")}</span>
                 <span className="font-mono">{summary.name}</span>
-                <span>{summary.results.length} golden cases</span>
+                <span>{t("goldenCount", { count: summary.results.length })}</span>
               </div>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 rounded-xl border border-border-soft bg-white/[0.02] px-3 py-2">
             <ShieldCheck className={cn("size-4", allPassed ? "text-emerald-400" : "text-amber-400")} />
             <div>
-              <p className="text-[9px] uppercase tracking-wider text-muted-2">Verdict</p>
+              <p className="text-[9px] uppercase tracking-wider text-muted-2">{t("verdict")}</p>
               <p className={cn("text-[11px] font-medium", allPassed ? "text-emerald-300" : "text-amber-300")}>
-                {allPassed ? "Ship-ready gate" : "Blocked from release"}
+                {allPassed ? t("shipReady") : t("blockedRelease")}
               </p>
             </div>
           </div>
@@ -385,18 +392,18 @@ export default function EvalsPage() {
                   {t("cases")}
                 </h2>
                 <p className="mt-0.5 text-[10px] text-muted">
-                  Fixed inputs from the seeded source fixtures, run through the agent pipeline.
+                  {t("casesSub")}
                 </p>
               </div>
               <span className="rounded border border-border bg-white/[0.02] px-1.5 py-0.5 font-mono text-[9px] text-muted-2">
-                {summary.passed_cases} / {summary.total_cases} pass
+                {t("passCount", { passed: summary.passed_cases, total: summary.total_cases })}
               </span>
             </div>
             {summary.results.length === 0 ? (
               <EmptyState
                 icon={FlaskConical}
-                title="No evaluation results"
-                description="Run the golden set to generate case-level results."
+                title={t("emptyTitle")}
+                description={t("emptyBody")}
                 className="border-0 bg-transparent py-12"
               />
             ) : (
@@ -423,14 +430,14 @@ export default function EvalsPage() {
           <div className="panel p-5">
             <h2 className="font-display text-sm font-semibold text-slate-100">{t("qualityGates")}</h2>
             <p className="mt-0.5 text-[10px] text-muted">
-              Hard gates are enforced before a generated risk can enter the approval queue.
+              {t("qualityGatesSub")}
             </p>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               {[
                 [t("gateCitation"), summary.citation_coverage >= 1],
                 [t("gateVerifier"), summary.verifier_pass_rate >= 0.9],
                 [t("gateLanguage"), summary.no_legal_advice_rate >= 1],
-                ["Deterministic weighted score with visible breakdown", summary.priority_agreement >= 0.9],
+                [t("gateScore"), summary.priority_agreement >= 0.9],
               ].map(([label, passing]) => (
                 <div
                   key={String(label)}
@@ -446,9 +453,7 @@ export default function EvalsPage() {
               ))}
             </div>
             <p className="mt-3 border-t border-border-soft pt-3 text-[9px] leading-relaxed text-muted-2">
-              A passing golden set does not prove production accuracy. It is a regression guard against
-              prompt, model, and retrieval changes. Human review remains mandatory for every material
-              action.
+              {t("goldenDisclaimer")}
             </p>
           </div>
         </div>
@@ -456,22 +461,22 @@ export default function EvalsPage() {
         <div className="space-y-4 xl:col-span-4">
           <ModelStack summary={summary} />
           <div className="panel p-5">
-            <h2 className="font-display text-sm font-semibold text-slate-100">What this proves</h2>
+            <h2 className="font-display text-sm font-semibold text-slate-100">{t("proves")}</h2>
             <div className="mt-3 space-y-3">
               {[
                 {
-                  title: "Grounded output",
-                  body: "Every risk carries a quote that is checked against the original signal text.",
+                  title: t("groundedOutput"),
+                  body: t("groundedOutputBody"),
                   icon: FileCheck2,
                 },
                 {
-                  title: "Language safety",
-                  body: "Generated copy cannot contain prohibited legal-advice phrasing.",
+                  title: t("languageSafety"),
+                  body: t("languageSafetyBody"),
                   icon: CircleSlash2,
                 },
                 {
-                  title: "Reviewable priority",
-                  body: "A weighted formula, not model vibes, decides the order of work.",
+                  title: t("reviewablePriority"),
+                  body: t("reviewablePriorityBody"),
                   icon: FlaskConical,
                 },
               ].map((item) => {
@@ -491,8 +496,7 @@ export default function EvalsPage() {
             </div>
           </div>
           <p className="px-1 text-[10px] leading-relaxed text-muted-2">
-            Evaluations are a governance artifact, not a compliance certification.{" "}
-            {titleCase("human review remains mandatory")}.
+            {t("footer")}
           </p>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { AlertCircle, Inbox, RefreshCw, type LucideIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -44,8 +45,9 @@ export function ErrorState({
   onRetry?: () => void;
   className?: string;
 }) {
+  const t = useTranslations("errors");
   const message =
-    error instanceof Error ? error.message : typeof error === "string" ? error : "Something went wrong.";
+    error instanceof Error ? error.message : typeof error === "string" ? error : t("generic");
   return (
     <div
       className={cn(
@@ -56,12 +58,12 @@ export function ErrorState({
       <div className="mb-3 flex size-11 items-center justify-center rounded-full border border-rose-400/25 bg-rose-400/10 text-rose-300">
         <AlertCircle className="size-5" />
       </div>
-      <h3 className="font-display text-sm font-semibold text-slate-100">Could not load this view</h3>
+      <h3 className="font-display text-sm font-semibold text-slate-100">{t("viewErrorTitle")}</h3>
       <p className="mt-1 max-w-md text-xs leading-relaxed text-muted">{message}</p>
       {onRetry ? (
         <Button variant="secondary" size="sm" className="mt-4" onClick={onRetry}>
           <RefreshCw />
-          Retry
+          {t("retry")}
         </Button>
       ) : null}
     </div>
@@ -89,11 +91,12 @@ export function PageSkeleton({ cards = 4 }: { cards?: number }) {
   );
 }
 
-export function InlineLoading({ label = "Loading…" }: { label?: string }) {
+export function InlineLoading({ label }: { label?: string }) {
+  const t = useTranslations("common");
   return (
     <div className="flex items-center gap-2 text-xs text-muted">
       <span className="size-3.5 animate-spin rounded-full border-2 border-border border-t-accent" />
-      {label}
+      {label ?? t("loading")}
     </div>
   );
 }

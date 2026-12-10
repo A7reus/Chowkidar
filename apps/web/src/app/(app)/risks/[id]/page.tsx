@@ -57,11 +57,11 @@ import {
 } from "@/lib/api/hooks";
 import type { Action, Approval, Evidence, RiskStatus } from "@/lib/api/types";
 import { usePermissions } from "@/lib/auth/store";
+import { useEnumLabel } from "@/lib/labels";
 import {
   cn,
   formatDate,
   formatRelative,
-  titleCase,
 } from "@/lib/utils";
 
 function percent(value: number) {
@@ -74,32 +74,33 @@ function confidencePercent(value: number) {
 
 function ScoreBreakdown({ risk }: { risk: NonNullable<ReturnType<typeof useRisk>["data"]> }) {
   const t = useTranslations("risks");
+  const label = useEnumLabel();
   const raw = (risk.score_breakdown ?? {}) as Record<string, unknown>;
   const factors = [
     {
       key: "severity",
-      label: "Severity",
+      label: t("severity"),
       value: Number(raw.severity_value ?? 0),
       weight: Number(raw.severity_weight ?? 0.4),
-      valueLabel: String(raw.severity ?? risk.severity),
+      valueLabel: label("priority", String(raw.severity ?? risk.severity)),
       bar: "bg-rose-400",
       text: "text-rose-300",
     },
     {
       key: "likelihood",
-      label: "Likelihood",
+      label: t("likelihood"),
       value: Number(raw.likelihood_value ?? 0),
       weight: Number(raw.likelihood_weight ?? 0.35),
-      valueLabel: String(raw.likelihood ?? risk.likelihood),
+      valueLabel: label("likelihood", String(raw.likelihood ?? risk.likelihood)),
       bar: "bg-amber-400",
       text: "text-amber-300",
     },
     {
       key: "exposure",
-      label: "Exposure",
+      label: t("exposure"),
       value: Number(raw.exposure_value ?? 0),
       weight: Number(raw.exposure_weight ?? 0.25),
-      valueLabel: String(raw.exposure ?? risk.exposure),
+      valueLabel: label("exposure", String(raw.exposure ?? risk.exposure)),
       bar: "bg-sky-400",
       text: "text-sky-300",
     },
@@ -110,7 +111,7 @@ function ScoreBreakdown({ risk }: { risk: NonNullable<ReturnType<typeof useRisk>
         <div>
           <h2 className="font-display text-sm font-semibold text-slate-100">{t("scoreBreakdown")}</h2>
           <p className="mt-0.5 text-[11px] text-muted">
-            Deterministic weighted model · no model discretion
+            {t("scoreModel")}
           </p>
         </div>
         <span className="rounded border border-border bg-white/[0.02] px-2 py-1 font-mono text-[9px] text-muted-2">
@@ -126,7 +127,7 @@ function ScoreBreakdown({ risk }: { risk: NonNullable<ReturnType<typeof useRisk>
                 <span className={cn("text-[10px] capitalize", factor.text)}>{factor.valueLabel}</span>
               </div>
               <span className="font-mono text-[9px] text-muted-2">
-                {Math.round(factor.weight * 100)}% weight
+                {t("weight", { percent: Math.round(factor.weight * 100) })}
               </span>
             </div>
             <Progress
@@ -138,7 +139,7 @@ function ScoreBreakdown({ risk }: { risk: NonNullable<ReturnType<typeof useRisk>
         ))}
       </div>
       <div className="mt-4 rounded-lg border border-border-soft bg-white/[0.015] p-3">
-        <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-2">Formula</p>
+        <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-2">{t("formula")}</p>
         <p className="mt-1 font-mono text-[10px] leading-relaxed text-muted">
           {String(raw.formula ?? "score = ((severity*0.40 + likelihood*0.35 + exposure*0.25) / 4) * 100")}
         </p>
@@ -148,6 +149,8 @@ function ScoreBreakdown({ risk }: { risk: NonNullable<ReturnType<typeof useRisk>
 }
 
 function EvidenceCard({ evidence }: { evidence: Evidence }) {
+  const t = useTranslations("risks");
+  const label = useEnumLabel();
   return (
     <div className="rounded-xl border border-border-soft bg-white/[0.015] p-4">
       <div className="flex items-start gap-3">
@@ -168,7 +171,9 @@ function EvidenceCard({ evidence }: { evidence: Evidence }) {
               {evidence.citation_label}
               <ArrowUpRight className="size-2.5" />
             </a>
-            <span className="text-[9px] text-muted-2">Supports: {titleCase(evidence.supports)}</span>
+            <span className="text-[9px] text-muted-2">
+              {t("evidenceSupports", { role: label("evidenceRole", evidence.supports) })}
+            </span>
             <span className="ml-auto flex items-center gap-1.5 text-[9px] text-muted-2">
               <span className="h-1 w-12 overflow-hidden rounded-full bg-white/[0.06]">
                 <span
@@ -176,7 +181,7 @@ function EvidenceCard({ evidence }: { evidence: Evidence }) {
                   style={{ width: `${confidencePercent(evidence.confidence)}%` }}
                 />
               </span>
-              {confidencePercent(evidence.confidence)}% confidence
+              {t("confidencePercent", { value: confidencePercent(evidence.confidence) })}
             </span>
           </div>
         </div>
@@ -194,6 +199,9 @@ function ActionRow({
   riskId: string;
   canAnalyze: boolean;
 }) {
+  const t = useTranslations("risks");
+  const common = useTranslations("common");
+  const label = useEnumLabel();
   const request = useRequestApproval(riskId);
   const canRequest = action.status === "draft" && canAnalyze;
 
@@ -202,11 +210,11 @@ function ActionRow({
       { actionId: action.id },
       {
         onSuccess: () =>
-          toast.success("Approval requested", {
-            description: "The action is now in the approver's queue.",
+          toast.success(t("requested"), {
+            description: t("approvalRequestedBody"),
           }),
         onError: (error) =>
-          toast.error("Could not request approval.", {
+          toast.error(t("approvalRequestFailed"), {
             description: error instanceof Error ? error.message : undefined,
           }),
       },
@@ -239,14 +247,14 @@ function ActionRow({
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-border-soft pt-2.5 text-[9px] text-muted-2">
             <span className="flex items-center gap-1">
-              <UserRound className="size-3" /> {titleCase(action.owner_role)}
+              <UserRound className="size-3" /> {label("role", action.owner_role)}
             </span>
             <span className="flex items-center gap-1">
               <CalendarDays className="size-3" /> {formatDate(action.due_date)}
             </span>
             <span className="flex items-center gap-1">
               {action.automated ? <Sparkles className="size-3" /> : <Wrench className="size-3" />}
-              {action.automated ? "Agent-proposed" : "Analyst-created"}
+              {action.automated ? t("agentProposed") : t("analystCreated")}
             </span>
             {action.status === "draft" ? (
               <Button
@@ -256,10 +264,10 @@ function ActionRow({
                 onClick={ask}
                 loading={request.isPending}
                 disabled={!canRequest}
-                title={canAnalyze ? "Request approver decision" : "Analyst or admin access required"}
+                title={canAnalyze ? t("requestDecision") : common("analystRequired")}
               >
                 {!canAnalyze ? <Lock /> : <ShieldCheck />}
-                Request approval
+                {t("requestApproval")}
               </Button>
             ) : null}
             {action.status === "pending_approval" ? (
@@ -268,13 +276,13 @@ function ActionRow({
                 className="ml-auto flex items-center gap-1 text-[9px] text-amber-300 hover:text-amber-200"
               >
                 <Clock3 className="size-3" />
-                Pending decision
+                {t("pendingDecision")}
               </Link>
             ) : null}
             {action.status === "approved" ? (
               <span className="ml-auto flex items-center gap-1 text-[9px] text-emerald-300">
                 <CheckCircle2 className="size-3" />
-                Approved
+                {label("status", "approved")}
               </span>
             ) : null}
           </div>
@@ -294,12 +302,14 @@ function ApprovalTimeline({
   onDecision: (approval: Approval, decision: "approve" | "reject") => void;
 }) {
   const t = useTranslations("approvals");
+  const risksT = useTranslations("risks");
+  const common = useTranslations("common");
   if (approvals.length === 0) {
     return (
       <EmptyState
         icon={ShieldCheck}
-        title="No approval requests yet"
-        description="Draft a remediation action, then request a human decision. Automation never approves its own work."
+        title={risksT("noApprovalsTitle")}
+        description={risksT("noApprovalsBody")}
         className="border-0 bg-transparent py-8"
       />
     );
@@ -331,11 +341,21 @@ function ApprovalTimeline({
                   {formatRelative(approval.created_at)}
                 </span>
                 {approval.decision ? (
-                  <span className="text-[10px] text-muted-2">· decision: {approval.decision}</span>
+                  <span className="text-[10px] text-muted-2">
+                    ·{" "}
+                    {t("decisionValue", {
+                      decision:
+                        approval.decision === "approve"
+                          ? t("approve")
+                          : approval.decision === "reject"
+                            ? t("reject")
+                            : approval.decision,
+                    })}
+                  </span>
                 ) : null}
               </div>
               <p className="mt-2 text-[12px] font-medium text-slate-200">
-                {approval.action_title ?? "Remediation action"}
+                {approval.action_title ?? common("remediationAction")}
               </p>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-[9px] text-muted-2">
                 <span>{t("requestedBy")}: {approval.requested_by}</span>
@@ -352,7 +372,7 @@ function ApprovalTimeline({
               ) : null}
               {approval.decided_at ? (
                 <p className="mt-1.5 text-[9px] text-muted-2">
-                  Decided {formatRelative(approval.decided_at)}
+                  {t("decidedAt", { time: formatRelative(approval.decided_at) })}
                 </p>
               ) : null}
               {approval.status === "pending" && canApprove ? (
@@ -379,7 +399,7 @@ function ApprovalTimeline({
               {approval.status === "pending" && !canApprove ? (
                 <p className="mt-2 flex items-center gap-1.5 text-[9px] text-amber-300/80">
                   <Lock className="size-3" />
-                  Approver or admin access required to decide.
+                  {risksT("approverRequiredToDecide")}
                 </p>
               ) : null}
             </div>
@@ -395,6 +415,8 @@ export default function RiskDetailPage() {
   const id = params?.id ?? "";
   const t = useTranslations("risks");
   const common = useTranslations("common");
+  const nav = useTranslations("nav");
+  const label = useEnumLabel();
   const risk = useRisk(id);
   const updateStatus = useUpdateRiskStatus(id);
   const { canAnalyze, canApprove } = usePermissions();
@@ -421,7 +443,7 @@ export default function RiskDetailPage() {
     updateStatus.mutate(value as RiskStatus, {
       onSuccess: () => toast.success(t("statusUpdated")),
       onError: (error) =>
-        toast.error("Could not update the risk status.", {
+        toast.error(t("statusUpdateFailed"), {
           description: error instanceof Error ? error.message : undefined,
         }),
     });
@@ -438,19 +460,19 @@ export default function RiskDetailPage() {
       </Link>
 
       <PageHeader
-        eyebrow={`Act · Risk detail · ${data.supplier_name ?? "Company-level"}`}
+        eyebrow={`${nav("act")} · ${t("detailTitle")} · ${data.supplier_name ?? common("companyLevel")}`}
         title={data.title}
         description={data.description}
       >
         {canAnalyze ? (
           <Select value={data.status} onValueChange={changeStatus} disabled={updateStatus.isPending}>
             <SelectTrigger className="w-[145px]">
-              <SelectValue placeholder="Status" />
+              <SelectValue placeholder={common("status")} />
             </SelectTrigger>
             <SelectContent>
               {["open", "in_review", "mitigating", "closed"].map((status) => (
                 <SelectItem key={status} value={status}>
-                  {titleCase(status)}
+                  {label("status", status)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -469,17 +491,20 @@ export default function RiskDetailPage() {
         <VerificationBadge status={data.verification_status} />
         <StatusBadge status={data.status} />
         <span className="rounded border border-border bg-white/[0.02] px-2 py-0.5 text-[9px] uppercase tracking-wider text-muted-2">
-          {titleCase(data.category)}
+          {label("category", data.category)}
         </span>
         <span className="text-[10px] text-muted-2">
-          Created {formatDate(data.created_at)} · Updated {formatRelative(data.updated_at)}
+          {t("createdUpdated", {
+            created: formatDate(data.created_at),
+            updated: formatRelative(data.updated_at),
+          })}
         </span>
       </div>
 
       {isClosed ? (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.045] px-4 py-3 text-[11px] text-emerald-200">
           <CheckCircle2 className="size-4" />
-          This risk is closed. The audit trail preserves the full decision history.
+          {t("closedBanner")}
         </div>
       ) : null}
 
@@ -497,11 +522,11 @@ export default function RiskDetailPage() {
             </div>
             <div className="mt-4 grid gap-3 border-t border-border-soft pt-4 sm:grid-cols-4">
               {[
-                { label: "Severity", value: titleCase(data.severity) },
-                { label: "Likelihood", value: titleCase(data.likelihood) },
-                { label: "Exposure", value: titleCase(data.exposure) },
+                { label: t("severity"), value: label("priority", data.severity) },
+                { label: t("likelihood"), value: label("likelihood", data.likelihood) },
+                { label: t("exposure"), value: label("exposure", data.exposure) },
                 {
-                  label: "Agent confidence",
+                  label: t("agentConfidence"),
                   value: `${confidencePercent(data.confidence)}%`,
                 },
               ].map((item) => (
@@ -524,11 +549,11 @@ export default function RiskDetailPage() {
               <div>
                 <h2 className="font-display text-sm font-semibold text-slate-100">{t("evidenceTitle")}</h2>
                 <p className="mt-0.5 text-[11px] text-muted">
-                  Source-grounded passages supporting this risk record.
+                  {t("evidenceSub")}
                 </p>
               </div>
               <span className="rounded border border-border bg-white/[0.02] px-2 py-1 font-mono text-[9px] text-muted-2">
-                {evidence.length} cited
+                {t("citedCount", { count: evidence.length })}
               </span>
             </div>
             <div className="mt-4 space-y-3">
@@ -536,7 +561,7 @@ export default function RiskDetailPage() {
                 <EmptyState
                   icon={FileSearch}
                   title={t("noEvidence")}
-                  description="A reviewer should gather source evidence before acting on this record."
+                  description={t("noEvidenceBody")}
                   className="border-0 bg-transparent py-8"
                 />
               ) : (
@@ -550,7 +575,7 @@ export default function RiskDetailPage() {
               <div>
                 <h2 className="font-display text-sm font-semibold text-slate-100">{t("remediation")}</h2>
                 <p className="mt-0.5 text-[11px] text-muted">
-                  Agent-proposed actions remain drafts until a person requests and records a decision.
+                  {t("remediationSub")}
                 </p>
               </div>
               <Button
@@ -568,7 +593,7 @@ export default function RiskDetailPage() {
                 <EmptyState
                   icon={Wrench}
                   title={t("noActions")}
-                  description="Add a concrete remediation action with an owner and due date."
+                  description={t("noActionsBody")}
                   className="border-0 bg-transparent py-8"
                 />
               ) : (
@@ -584,12 +609,12 @@ export default function RiskDetailPage() {
               <div>
                 <h2 className="font-display text-sm font-semibold text-slate-100">{t("humanDecision")}</h2>
                 <p className="mt-0.5 text-[11px] text-muted">
-                  Single-step approval · every decision is appended to the audit trail.
+                  {t("humanDecisionSub")}
                 </p>
               </div>
               <span className="flex items-center gap-1 rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-[9px] text-amber-200">
                 <ShieldCheck className="size-2.5" />
-                Human in the loop
+                {t("humanInLoop")}
               </span>
             </div>
             <div className="mt-4">
@@ -616,25 +641,25 @@ export default function RiskDetailPage() {
                 <StatusBadge status={data.status} />
               </div>
               <p className="mt-2 text-[10px] leading-relaxed text-muted">
-                Weighted severity, likelihood, and exposure. Higher scores enter the queue first.
+                {t("scoreRingNote")}
               </p>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2 border-t border-border-soft pt-4">
               <div className="rounded-lg border border-border-soft bg-white/[0.02] p-2.5">
-                <p className="text-[9px] uppercase tracking-wider text-muted-2">Evidence</p>
+                <p className="text-[9px] uppercase tracking-wider text-muted-2">{t("evidenceCount")}</p>
                 <p className="mt-1 font-display text-lg font-semibold text-slate-100">{data.evidence_count}</p>
               </div>
               <div className="rounded-lg border border-border-soft bg-white/[0.02] p-2.5">
-                <p className="text-[9px] uppercase tracking-wider text-muted-2">Actions</p>
+                <p className="text-[9px] uppercase tracking-wider text-muted-2">{t("actionsCount")}</p>
                 <p className="mt-1 font-display text-lg font-semibold text-slate-100">{data.action_count}</p>
               </div>
             </div>
             <div className="mt-3 flex items-center justify-between rounded-lg border border-border-soft bg-white/[0.02] px-2.5 py-2">
-              <span className="text-[9px] uppercase tracking-wider text-muted-2">Verification</span>
+              <span className="text-[9px] uppercase tracking-wider text-muted-2">{t("verification")}</span>
               <VerificationBadge status={data.verification_status} />
             </div>
             <div className="mt-2 flex items-center justify-between rounded-lg border border-border-soft bg-white/[0.02] px-2.5 py-2">
-              <span className="text-[9px] uppercase tracking-wider text-muted-2">Agent confidence</span>
+              <span className="text-[9px] uppercase tracking-wider text-muted-2">{t("agentConfidence")}</span>
               <span className="font-mono text-[10px] text-slate-300">
                 {confidencePercent(data.confidence)}%
               </span>
@@ -645,23 +670,23 @@ export default function RiskDetailPage() {
             <h2 className="font-display text-sm font-semibold text-slate-100">{t("riskSnapshot")}</h2>
             <div className="mt-3 space-y-2.5 text-[11px]">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-muted-2">Supplier</span>
-                <span className="text-right text-slate-300">{data.supplier_name ?? "Company-level"}</span>
+                <span className="text-muted-2">{common("supplier")}</span>
+                <span className="text-right text-slate-300">{data.supplier_name ?? common("companyLevel")}</span>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-muted-2">Category</span>
-                <span className="text-slate-300">{titleCase(data.category)}</span>
+                <span className="text-muted-2">{t("category")}</span>
+                <span className="text-slate-300">{label("category", data.category)}</span>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-muted-2">Created</span>
+                <span className="text-muted-2">{t("created")}</span>
                 <span className="text-slate-300">{formatDate(data.created_at)}</span>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-muted-2">Updated</span>
+                <span className="text-muted-2">{t("updated")}</span>
                 <span className="text-slate-300">{formatRelative(data.updated_at)}</span>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-muted-2">Risk status</span>
+                <span className="text-muted-2">{t("status")}</span>
                 <StatusBadge status={data.status} />
               </div>
             </div>
@@ -676,13 +701,13 @@ export default function RiskDetailPage() {
                       {data.supplier.name}
                     </p>
                     <p className="text-[9px] text-muted-2">
-                      {data.supplier.country} · Tier {data.supplier.tier}
+                      {t("supplierTier", { country: data.supplier.country, tier: data.supplier.tier })}
                     </p>
                   </div>
                 </div>
                 <div className="mt-2 flex items-center justify-between text-[9px] text-muted-2">
-                  <span>{titleCase(data.supplier.category)}</span>
-                  <span>{titleCase(data.supplier.risk_level)} risk</span>
+                  <span>{label("category", data.supplier.category)}</span>
+                  <span>{t("riskLevel", { level: label("priority", data.supplier.risk_level) })}</span>
                 </div>
               </div>
             ) : null}
@@ -703,11 +728,11 @@ export default function RiskDetailPage() {
                     {data.obligation.jurisdiction}
                   </span>
                   <span className="rounded border border-border bg-white/[0.025] px-1.5 py-0.5 text-[9px] text-muted">
-                    {titleCase(data.obligation.obligation_type)}
+                    {label("category", data.obligation.obligation_type)}
                   </span>
                   {data.obligation.effective_date ? (
                     <span className="rounded border border-border bg-white/[0.025] px-1.5 py-0.5 text-[9px] text-muted">
-                      Effective {formatDate(data.obligation.effective_date)}
+                      {t("effective", { date: formatDate(data.obligation.effective_date) })}
                     </span>
                   ) : null}
                 </div>
@@ -720,41 +745,39 @@ export default function RiskDetailPage() {
                   rel="noreferrer"
                   className="mt-3 inline-flex items-center gap-1 text-[10px] text-accent hover:text-teal-200"
                 >
-                  Open source text
+                  {t("openSourceText")}
                   <ArrowUpRight className="size-3" />
                 </a>
               </div>
             ) : (
-              <p className="mt-3 text-[11px] text-muted">No mapped obligation.</p>
+              <p className="mt-3 text-[11px] text-muted">{t("noObligation")}</p>
             )}
           </div>
 
           <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.035] p-4">
             <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-200">
               <AlertTriangle className="size-3.5" />
-              Review boundary
+              {common("reviewBoundary")}
             </div>
             <p className="mt-2 text-[10px] leading-relaxed text-amber-100/70">
-              This is a compliance risk signal, not a legal determination. Confirm obligations with
-              qualified counsel or the relevant authority before relying on this record.
+              {t("reviewBoundaryBody")}
             </p>
           </div>
 
           <div className="panel p-4">
             <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-2">
               <CircleDollarSign className="size-3.5 text-muted" />
-              Cost of inaction
+              {t("costOfInaction")}
             </div>
             <p className="mt-2 text-[10px] leading-relaxed text-muted">
-              A late or missing remediation decision can delay buyer clearance, trigger additional
-              evidence requests, or escalate supervisory attention.
+              {t("costOfInactionBody")}
             </p>
           </div>
 
           <div className="panel p-4">
             <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-2">
               <ListChecks className="size-3.5 text-muted" />
-              Raw score breakdown
+              {t("rawBreakdown")}
             </div>
             <JsonBlock value={breakdown} maxHeight="10rem" className="mt-2" />
           </div>

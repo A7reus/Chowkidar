@@ -28,6 +28,7 @@ import {
 import { apiFetch } from "@/lib/api/client";
 import type { Role } from "@/lib/api/types";
 import { useAuthStore, usePermissions } from "@/lib/auth/store";
+import { useEnumLabel } from "@/lib/labels";
 import { initials } from "@/lib/utils";
 
 const roleIcons = {
@@ -37,15 +38,9 @@ const roleIcons = {
   viewer: Eye,
 } as const;
 
-const roleLabels: Record<Role, string> = {
-  admin: "Admin",
-  analyst: "Analyst",
-  approver: "Approver",
-  viewer: "Viewer",
-};
-
 export function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "topbar" }) {
   const t = useTranslations("common");
+  const label = useEnumLabel();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const switchRole = useAuthStore((state) => state.switchRole);
@@ -58,10 +53,10 @@ export function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "topba
     setSwitching(nextRole);
     try {
       await switchRole(nextRole);
-      toast.success(`Demo role switched to ${roleLabels[nextRole]}.`);
+      toast.success(t("roleSwitched", { role: label("role", nextRole) }));
       window.setTimeout(() => window.location.reload(), 350);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not switch role.");
+      toast.error(error instanceof Error ? error.message : t("switchRoleFailed"));
       setSwitching(null);
     }
   };
@@ -87,7 +82,7 @@ export function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "topba
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-medium text-slate-100">{user.name}</p>
-              <p className="truncate text-[10px] capitalize text-muted">{user.role}</p>
+              <p className="truncate text-[10px] capitalize text-muted">{label("role", user.role)}</p>
             </div>
             <ChevronDown className="size-3.5 text-muted transition-transform group-data-[state=open]:rotate-180" />
           </button>
@@ -95,7 +90,7 @@ export function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "topba
           <button
             type="button"
             className="flex size-8 items-center justify-center rounded-full border border-accent/20 bg-gradient-to-br from-teal-400/20 to-sky-400/10 font-display text-[10px] font-semibold text-teal-200 transition-transform hover:scale-105"
-            aria-label="Open user menu"
+            aria-label={t("openUserMenu")}
           >
             {initials(user.name)}
           </button>
@@ -106,7 +101,7 @@ export function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "topba
         side={variant === "sidebar" ? "top" : "bottom"}
         className="w-64"
       >
-        <DropdownMenuLabel>Signed in as</DropdownMenuLabel>
+        <DropdownMenuLabel>{t("signedInAs")}</DropdownMenuLabel>
         <div className="flex items-center gap-2.5 px-2 pb-2 pt-1">
           <div className="flex size-9 items-center justify-center rounded-lg border border-accent/20 bg-teal-400/10 font-display text-xs font-semibold text-teal-200">
             {initials(user.name)}
@@ -135,7 +130,7 @@ export function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "topba
                 >
                   <span className="flex items-center gap-2">
                     <Icon className="size-4 text-muted" />
-                    {roleLabels[item]}
+                    {label("role", item)}
                     {switching === item ? (
                       <span className="size-3 animate-spin rounded-full border border-border border-t-accent" />
                     ) : null}
@@ -158,7 +153,7 @@ export function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "topba
         {variant === "topbar" && user.is_demo ? (
           <div className="flex items-center gap-2 px-2 py-2 text-[10px] text-muted-2">
             <UserRound className="size-3" />
-            Demo accounts are seeded and fictional.
+            {t("demoAccountsNote")}
           </div>
         ) : null}
       </DropdownMenuContent>

@@ -1,5 +1,6 @@
 import { ArrowUpRight, FileText, Landmark, Newspaper, Scale, ShieldAlert } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 
 import { SectionHeading } from "@/components/common/page-header";
 import type { SourceHealth } from "@/lib/api/types";
@@ -14,17 +15,19 @@ const sourceIcons: Record<string, React.ComponentType<{ className?: string }>> =
 };
 
 export function SourceHealthPanel({ sources }: { sources: SourceHealth[] }) {
+  const t = useTranslations("dashboard");
+  const sourcesT = useTranslations("sources");
   return (
     <div className="panel flex h-full flex-col p-5">
       <SectionHeading
-        title="Source health"
-        description="Independent streams monitored"
+        title={t("sourceHealth")}
+        description={t("sourceHealthSub")}
         action={
           <Link
             href="/sources"
             className="flex items-center gap-1 text-[10px] font-medium text-accent transition-colors hover:text-teal-200"
           >
-            Manage
+            {t("manage")}
             <ArrowUpRight className="size-3" />
           </Link>
         }
@@ -48,14 +51,14 @@ export function SourceHealthPanel({ sources }: { sources: SourceHealth[] }) {
                   <span className={cn("size-1.5 shrink-0 rounded-full", healthy ? "bg-emerald-400 live-dot" : "bg-amber-400")} />
                 </div>
                 <p className="mt-0.5 text-[9px] text-muted-2">
-                  {source.jurisdiction} · {source.signal_count} signals
+                  {t("sourceSignals", { jurisdiction: source.jurisdiction, count: source.signal_count })}
                 </p>
               </div>
               <div className="shrink-0 text-right">
                 <p className="font-mono text-[9px] text-muted-2">
-                  {source.last_synced_at ? formatRelative(source.last_synced_at) : "never"}
+                  {source.last_synced_at ? formatRelative(source.last_synced_at) : sourcesT("never")}
                 </p>
-                <p className="text-[8px] uppercase tracking-wider text-muted-2/70">last sync</p>
+                <p className="text-[8px] uppercase tracking-wider text-muted-2/70">{sourcesT("lastSync")}</p>
               </div>
             </Link>
           );
@@ -63,7 +66,7 @@ export function SourceHealthPanel({ sources }: { sources: SourceHealth[] }) {
       </div>
       <div className="mt-auto flex items-center gap-2 border-t border-border-soft pt-3 text-[9px] text-muted-2">
         <span className="size-1.5 rounded-full bg-emerald-400" />
-        {sources.length} streams · live and fixture modes labelled
+        {t("streamsNote", { count: sources.length })}
       </div>
     </div>
   );

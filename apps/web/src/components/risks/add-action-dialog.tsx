@@ -28,11 +28,12 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useCreateAction } from "@/lib/api/hooks";
-import { titleCase } from "@/lib/utils";
+import { useEnumLabel } from "@/lib/labels";
 
 const schema = z.object({
-  title: z.string().trim().min(6, "Give the action a clear title."),
-  description: z.string().trim().min(12, "Describe what should happen and why."),
+  // Messages are translation keys in the `risks` namespace, resolved when displayed.
+  title: z.string().trim().min(6, "validationTitle"),
+  description: z.string().trim().min(12, "validationDescription"),
   owner_role: z.enum(["analyst", "admin", "approver"]),
   due_date: z.string().optional(),
   priority: z.enum(["low", "medium", "high", "critical"]),
@@ -51,6 +52,7 @@ export function AddActionDialog({
 }) {
   const t = useTranslations("risks");
   const common = useTranslations("common");
+  const label = useEnumLabel();
   const createAction = useCreateAction(riskId);
   const {
     register,
@@ -91,12 +93,12 @@ export function AddActionDialog({
         priority: values.priority,
       });
       toast.success(t("actionCreated"), {
-        description: "The draft is ready for a human approval request.",
+        description: t("actionCreatedBody"),
       });
       onOpenChange(false);
       reset();
     } catch (error) {
-      toast.error("Could not create the action.", {
+      toast.error(t("actionCreateFailed"), {
         description: error instanceof Error ? error.message : undefined,
       });
     }
@@ -119,10 +121,10 @@ export function AddActionDialog({
             <Input
               id="action-title"
               {...register("title")}
-              placeholder="e.g. Verify supplier payroll records with an independent auditor"
+              placeholder={t("actionTitlePlaceholder")}
             />
             {errors.title ? (
-              <p className="text-[10px] text-rose-300">{errors.title.message}</p>
+              <p className="text-[10px] text-rose-300">{t(errors.title.message ?? "validationTitle")}</p>
             ) : null}
           </div>
 
@@ -131,11 +133,13 @@ export function AddActionDialog({
             <Textarea
               id="action-description"
               {...register("description")}
-              placeholder="What evidence will be collected, by whom, and by when?"
+              placeholder={t("actionDescriptionPlaceholder")}
               className="min-h-24"
             />
             {errors.description ? (
-              <p className="text-[10px] text-rose-300">{errors.description.message}</p>
+              <p className="text-[10px] text-rose-300">
+                {t(errors.description.message ?? "validationDescription")}
+              </p>
             ) : null}
           </div>
 
@@ -153,7 +157,7 @@ export function AddActionDialog({
                     <SelectContent>
                       {["analyst", "admin", "approver"].map((role) => (
                         <SelectItem key={role} value={role}>
-                          {titleCase(role)}
+                          {label("role", role)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -174,7 +178,7 @@ export function AddActionDialog({
                     <SelectContent>
                       {["low", "medium", "high", "critical"].map((priority) => (
                         <SelectItem key={priority} value={priority}>
-                          {titleCase(priority)}
+                          {label("priority", priority)}
                         </SelectItem>
                       ))}
                     </SelectContent>

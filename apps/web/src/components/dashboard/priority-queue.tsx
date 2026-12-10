@@ -1,5 +1,6 @@
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 
 import { PriorityBadge, priorityStyle } from "@/components/common/badges";
 import { SectionHeading } from "@/components/common/page-header";
@@ -8,17 +9,19 @@ import type { TopRisk } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 export function PriorityQueue({ risks }: { risks: TopRisk[] }) {
+  const t = useTranslations("dashboard");
+  const common = useTranslations("common");
   return (
     <div className="panel flex h-full flex-col p-5">
       <SectionHeading
-        title="Priority queue"
-        description="Highest-scoring open risks"
+        title={t("priorityQueue")}
+        description={t("priorityQueueSub")}
         action={
           <Link
             href="/risks"
             className="flex items-center gap-1 text-[10px] font-medium text-accent transition-colors hover:text-teal-200"
           >
-            Register
+            {t("register")}
             <ArrowUpRight className="size-3" />
           </Link>
         }
@@ -26,7 +29,7 @@ export function PriorityQueue({ risks }: { risks: TopRisk[] }) {
       <div className="mt-4 flex-1 space-y-1">
         {risks.length === 0 ? (
           <div className="flex h-full min-h-40 items-center justify-center text-xs text-muted">
-            No open risks.
+            {t("noOpenRisks")}
           </div>
         ) : (
           risks.map((risk, index) => {
@@ -46,7 +49,7 @@ export function PriorityQueue({ risks }: { risks: TopRisk[] }) {
                   </p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <PriorityBadge priority={risk.priority} />
-                    <span className="truncate text-[10px] text-muted">{risk.supplier_name ?? "Company-level"}</span>
+                    <span className="truncate text-[10px] text-muted">{risk.supplier_name ?? common("companyLevel")}</span>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
@@ -63,7 +66,7 @@ export function PriorityQueue({ risks }: { risks: TopRisk[] }) {
           href="/risks"
           className="flex items-center justify-between rounded-lg px-2 py-1.5 text-[10px] font-medium text-muted transition-colors hover:bg-white/[0.03] hover:text-accent"
         >
-          Open the full risk register
+          {t("openFullRegister")}
           <ChevronRight className="size-3" />
         </Link>
       </div>

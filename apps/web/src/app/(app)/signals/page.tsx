@@ -47,7 +47,8 @@ import {
 import { useEnrichSignal, useSignal, useSignals, useSources } from "@/lib/api/hooks";
 import type { Signal, SignalFilters } from "@/lib/api/types";
 import { usePermissions } from "@/lib/auth/store";
-import { cn, formatDate, formatRelative, titleCase } from "@/lib/utils";
+import { useEnumLabel } from "@/lib/labels";
+import { cn, formatDate, formatRelative } from "@/lib/utils";
 
 function SourceIcon({ name, className }: { name: string | null | undefined; className?: string }) {
   const value = (name ?? "").toLowerCase();
@@ -66,6 +67,7 @@ const severityBar: Record<string, string> = {
 };
 
 function SignalRow({ signal, onOpen }: { signal: Signal; onOpen: () => void }) {
+  const t = useTranslations("signals");
   return (
     <button
       type="button"
@@ -94,11 +96,11 @@ function SignalRow({ signal, onOpen }: { signal: Signal; onOpen: () => void }) {
         <div className="mt-2 flex flex-wrap items-center gap-2 text-[9px] text-muted-2">
           <span className="font-medium text-muted">{signal.source_name}</span>
           <span>·</span>
-          <span>Published {formatDate(signal.published_at, "dd MMM yyyy")}</span>
+          <span>{t("publishedOn", { date: formatDate(signal.published_at, "dd MMM yyyy") })}</span>
           <span>·</span>
-          <span>Ingested {formatRelative(signal.ingested_at)}</span>
+          <span>{t("ingestedAgo", { time: formatRelative(signal.ingested_at) })}</span>
           <span className="ml-auto hidden items-center gap-1 text-accent/70 group-hover:text-accent sm:flex">
-            Inspect evidence
+            {t("inspect")}
             <ChevronRight className="size-3 transition-transform group-hover:translate-x-0.5" />
           </span>
         </div>
@@ -115,23 +117,32 @@ type TriageMeta = {
 };
 
 function TriagePanel({ triage }: { triage: unknown }) {
+  const t = useTranslations("signals");
   if (!triage || typeof triage !== "object") return null;
   const data = triage as TriageMeta;
   const relevant = data.relevant !== false;
   const method =
-    data.method === "llm" ? "rules + model review" : data.method === "rules_fallback" ? "rules (model unavailable)" : "rules";
+    data.method === "llm"
+      ? t("methodLlm")
+      : data.method === "rules_fallback"
+        ? t("methodFallback")
+        : t("methodRules");
   return (
     <div
       className={`rounded-lg border p-3 text-[10px] ${
         relevant ? "border-emerald-500/25 bg-emerald-500/[0.04]" : "border-border-soft bg-white/[0.02]"
       }`}
     >
-      <p className="font-semibold uppercase tracking-[0.14em] text-muted-2">Relevance triage</p>
+      <p className="font-semibold uppercase tracking-[0.14em] text-muted-2">{t("triage")}</p>
       <p className="mt-1 text-slate-200">
-        {relevant ? "Relevant to the company profile" : "Not applicable to the company profile — no risk created"}
+        {relevant ? t("triageRelevant") : t("triageNotRelevant")}
         <span className="text-muted-2">
           {" "}
-          · score {typeof data.score === "number" ? data.score.toFixed(1) : "–"} · {method}
+          ·{" "}
+          {t("triageScore", {
+            score: typeof data.score === "number" ? data.score.toFixed(1) : "–",
+            method,
+          })}
         </span>
       </p>
       {data.reasons?.length ? (
@@ -155,6 +166,7 @@ function SignalDetailDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useTranslations("signals");
+  const common = useTranslations("common");
   const signal = useSignal(open ? signalId : null);
   const { canAnalyze } = usePermissions();
   const enrich = useEnrichSignal();
@@ -165,7 +177,14 @@ function SignalDetailDialog({
     enrich.mutate(id, {
       onSuccess: (result) => {
         toast.success(t("enrichSuccess"), {
-          description: `${result.server} ${result.server_version} · ${result.transport} · ${result.tool} · ${result.chars} chars · ${result.elapsed_ms} ms`,
+          description: t("enrichDetails", {
+            server: result.server,
+            version: result.server_version,
+            transport: result.transport,
+            tool: result.tool,
+            chars: result.chars,
+            ms: result.elapsed_ms,
+          }),
         });
         if (result.prompt_injection_suspected) {
           toast.warning(t("enrichInjectionWarning"));
@@ -184,7 +203,7 @@ function SignalDetailDialog({
         <DialogHeader>
           <DialogTitle>{t("detailTitle")}</DialogTitle>
           <DialogDescription>
-            Source text is preserved verbatim. The extraction layer cites these passages.
+            {t("detailSub")}
           </DialogDescription>
         </DialogHeader>
 
@@ -214,11 +233,11 @@ function SignalDetailDialog({
 
             <div className="grid gap-3 rounded-lg border border-border-soft bg-white/[0.02] p-3 text-[10px] sm:grid-cols-2">
               <div>
-                <p className="text-muted-2">{t("source")}</p>
+                <p className="text-muted-2">{common("source")}</p>
                 <p className="mt-0.5 text-slate-300">{signal.data.source_name}</p>
               </div>
               <div>
-                <p className="text-muted-2">External ID</p>
+                <p className="text-muted-2">{t("externalId")}</p>
                 <p className="mt-0.5 font-mono text-[9px] text-slate-300">{signal.data.external_id}</p>
               </div>
               <div>
@@ -231,7 +250,7 @@ function SignalDetailDialog({
               </div>
               {signal.data.supplier_name ? (
                 <div>
-                  <p className="text-muted-2">Supplier</p>
+                  <p className="text-muted-2">{common("supplier")}</p>
                   <p className="mt-0.5 text-slate-300">{signal.data.supplier_name}</p>
                 </div>
               ) : null}
@@ -302,7 +321,7 @@ function SignalDetailDialog({
               ) : null}
               <span className="flex items-center gap-1 text-[9px] text-muted-2">
                 <CheckCircle2 className="size-3 text-emerald-400" />
-                Original text preserved for citation
+                {t("preserved")}
               </span>
             </div>
           </div>
@@ -314,6 +333,9 @@ function SignalDetailDialog({
 
 export default function SignalsPage() {
   const t = useTranslations("signals");
+  const common = useTranslations("common");
+  const nav = useTranslations("nav");
+  const label = useEnumLabel();
   const searchParams = useSearchParams();
   const initialSignal = searchParams.get("signal");
   const [detailId, setDetailId] = React.useState<string | null>(initialSignal);
@@ -354,11 +376,11 @@ export default function SignalsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Monitor · Raw evidence" title={t("title")} description={t("subtitle")}>
+      <PageHeader eyebrow={`${nav("monitor")} · ${t("rawEvidence")}`} title={t("title")} description={t("subtitle")}>
         <Button variant="secondary" asChild>
           <a href="/sources">
             <Radio />
-            {sources.data?.length ?? 4} sources
+            {t("sourcesCount", { count: sources.data?.length ?? 4 })}
           </a>
         </Button>
       </PageHeader>
@@ -395,7 +417,7 @@ export default function SignalsPage() {
               <SelectItem value="all">{t("allJurisdictions")}</SelectItem>
               {["BD", "EU", "US", "GLOBAL"].map((item) => (
                 <SelectItem key={item} value={item}>
-                  {item === "GLOBAL" ? "Global" : item}
+                  {item === "GLOBAL" ? common("global") : item}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -408,7 +430,7 @@ export default function SignalsPage() {
               <SelectItem value="all">{t("allSeverities")}</SelectItem>
               {["critical", "high", "medium", "low"].map((item) => (
                 <SelectItem key={item} value={item}>
-                  {titleCase(item)}
+                  {label("priority", item)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -421,7 +443,7 @@ export default function SignalsPage() {
               <SelectItem value="all">{t("allTypes")}</SelectItem>
               {["regulatory", "financial_regulatory", "sanctions", "operational", "news"].map((item) => (
                 <SelectItem key={item} value={item}>
-                  {titleCase(item)}
+                  {label("category", item)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -431,7 +453,7 @@ export default function SignalsPage() {
             size="icon"
             onClick={reset}
             disabled={activeFilters === 0}
-            title="Clear filters"
+            title={common("clearFilters")}
           >
             <FilterX />
           </Button>
@@ -439,10 +461,10 @@ export default function SignalsPage() {
         {activeFilters > 0 ? (
           <div className="mt-2 flex items-center gap-2 border-t border-border-soft pt-2 text-[10px] text-muted-2">
             <span className="rounded border border-border bg-white/[0.02] px-1.5 py-0.5">
-              {activeFilters} active
+              {common("activeFilters", { count: activeFilters })}
             </span>
             <button type="button" onClick={reset} className="text-accent hover:text-teal-200">
-              Reset
+              {common("reset")}
             </button>
           </div>
         ) : null}
@@ -455,12 +477,12 @@ export default function SignalsPage() {
       ) : signals.data && signals.data.items.length === 0 ? (
         <EmptyState
           icon={Radio}
-          title="No signals match these filters"
-          description="Adjust the filters or sync a source to pull the latest evidence."
+          title={t("emptyTitle")}
+          description={t("emptyBody")}
           action={
             activeFilters > 0 ? (
               <Button variant="secondary" size="sm" onClick={reset}>
-                <FilterX /> Clear filters
+                <FilterX /> {common("clearFilters")}
               </Button>
             ) : undefined
           }
@@ -470,7 +492,7 @@ export default function SignalsPage() {
           <div className="flex items-center justify-between border-b border-border-soft px-4 py-3">
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-2">
-                Signal inbox
+                {t("inbox")}
               </span>
               <span className="rounded border border-border bg-white/[0.02] px-1.5 py-0.5 font-mono text-[9px] text-muted-2">
                 {signals.data?.total ?? 0}
@@ -478,7 +500,7 @@ export default function SignalsPage() {
             </div>
             <span className="flex items-center gap-1.5 text-[9px] text-muted-2">
               <span className="size-1.5 rounded-full bg-teal-400 live-dot" />
-              {signals.data?.items.length ?? 0} loaded
+              {t("loaded", { count: signals.data?.items.length ?? 0 })}
             </span>
           </div>
           <div>
@@ -498,15 +520,15 @@ export default function SignalsPage() {
 
       <div className="flex flex-wrap items-center gap-3 text-[10px] text-muted-2">
         <span className="flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-rose-400" /> Critical
+          <span className="size-1.5 rounded-full bg-rose-400" /> {label("priority", "critical")}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-orange-400" /> High
+          <span className="size-1.5 rounded-full bg-orange-400" /> {label("priority", "high")}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-amber-400" /> Medium
+          <span className="size-1.5 rounded-full bg-amber-400" /> {label("priority", "medium")}
         </span>
-        <span className="ml-auto">Signals are evidence, not conclusions.</span>
+        <span className="ml-auto">{t("legendNote")}</span>
       </div>
 
       <SignalDetailDialog

@@ -37,6 +37,7 @@ function ApprovalCard({
   onDecision: (approval: Approval, decision: "approve" | "reject") => void;
 }) {
   const t = useTranslations("approvals");
+  const common = useTranslations("common");
   const pending = approval.status === "pending";
   return (
     <article
@@ -71,10 +72,10 @@ function ApprovalCard({
           {t("action")}
         </p>
         <h2 className="mt-1 font-display text-[15px] font-semibold leading-snug text-slate-100">
-          {approval.action_title ?? "Remediation action"}
+          {approval.action_title ?? common("remediationAction")}
         </h2>
         <p className="mt-1 text-[11px] leading-relaxed text-muted">
-          {approval.risk_title ?? "Risk record"}
+          {approval.risk_title ?? common("riskRecord")}
         </p>
       </div>
 
@@ -133,14 +134,14 @@ function ApprovalCard({
           </Button>
           {!canApprove ? (
             <span className="ml-auto text-[9px] text-amber-300/80">
-              Approver or admin access required
+              {common("approverRequired")}
             </span>
           ) : null}
         </div>
       ) : (
         <div className="mt-4 flex items-center gap-2 border-t border-border-soft pt-3 text-[9px] text-muted-2">
           <CheckCircle2 className={cn("size-3", approval.status === "approved" ? "text-emerald-400" : "text-rose-400")} />
-          {approval.status === "approved" ? "Remediation approved" : "Remediation rejected"}
+          {approval.status === "approved" ? t("remediationApproved") : t("remediationRejected")}
           {approval.decided_at ? <span>· {formatRelative(approval.decided_at)}</span> : null}
         </div>
       )}
@@ -153,6 +154,8 @@ type Tab = (typeof tabs)[number];
 
 export default function ApprovalsPage() {
   const t = useTranslations("approvals");
+  const nav = useTranslations("nav");
+  const risksT = useTranslations("risks");
   const { canApprove } = usePermissions();
   const [tab, setTab] = React.useState<Tab>("pending");
   const pending = useApprovals("pending");
@@ -180,20 +183,20 @@ export default function ApprovalsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Act · Human decision" title={t("title")} description={t("subtitle")}>
+      <PageHeader eyebrow={`${nav("act")} · ${risksT("humanDecision")}`} title={t("title")} description={t("subtitle")}>
         <Button variant="secondary" asChild>
           <Link href="/risks">
             <ListChecks />
-            Risk register
+            {nav("risks")}
           </Link>
         </Button>
       </PageHeader>
 
       <div className="grid gap-3 sm:grid-cols-3">
         {[
-          { label: t("pending"), value: counts.pending, tone: "text-amber-300", icon: Clock3, hint: "Awaiting a human decision" },
-          { label: t("approved"), value: counts.approved, tone: "text-emerald-300", icon: CheckCircle2, hint: "Recorded in the audit trail" },
-          { label: t("rejected"), value: counts.rejected, tone: "text-rose-300", icon: XCircle, hint: "Rejected with a rationale" },
+          { label: t("pending"), value: counts.pending, tone: "text-amber-300", icon: Clock3, hint: t("pendingHint") },
+          { label: t("approved"), value: counts.approved, tone: "text-emerald-300", icon: CheckCircle2, hint: t("approvedHint") },
+          { label: t("rejected"), value: counts.rejected, tone: "text-rose-300", icon: XCircle, hint: t("rejectedHint") },
         ].map((item) => {
           const Icon = item.icon;
           return (
@@ -227,15 +230,14 @@ export default function ApprovalsPage() {
           </div>
           <div>
             <p className="text-[12px] font-medium text-slate-100">
-              Automation proposes. People decide.
+              {t("principle")}
             </p>
             <p className="mt-0.5 text-[10px] leading-relaxed text-muted">
-              Every decision requires a rationale and is appended to the hash-chained audit trail. An
-              approval moves the underlying risk into mitigation.
+              {t("principleBody")}
             </p>
           </div>
           <span className="ml-auto hidden rounded-full border border-teal-400/20 bg-teal-400/10 px-2 py-0.5 text-[9px] text-teal-200 md:block">
-            Single-step approval
+            {t("singleStep")}
           </span>
         </div>
       )}
@@ -259,8 +261,8 @@ export default function ApprovalsPage() {
           title={t("empty")}
           description={
             tab === "pending"
-              ? "New approval requests will appear here when an analyst submits a remediation action."
-              : "There are no approvals in this view."
+              ? t("emptyPendingBody")
+              : t("emptyBody")
           }
         />
       ) : (
@@ -277,8 +279,7 @@ export default function ApprovalsPage() {
       )}
 
       <p className="px-1 text-[10px] leading-relaxed text-muted-2">
-        The decision queue is filtered by status. Approvals are assigned to a named approver; admins
-        can decide any request.
+        {t("footerNote")}
       </p>
 
       <ApprovalDecisionDialog

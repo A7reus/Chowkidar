@@ -1,5 +1,6 @@
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 
 import { JurisdictionBadge } from "@/components/common/badges";
 import { SectionHeading } from "@/components/common/page-header";
@@ -14,17 +15,18 @@ const severityDot: Record<string, string> = {
 };
 
 export function LatestSignals({ signals }: { signals: Signal[] }) {
+  const t = useTranslations("dashboard");
   return (
     <div className="panel flex h-full flex-col p-5">
       <SectionHeading
-        title="Latest signals"
-        description="Newest evidence in the workspace"
+        title={t("latestSignals")}
+        description={t("latestSignalsSub")}
         action={
           <Link
             href="/signals"
             className="flex items-center gap-1 text-[10px] font-medium text-accent transition-colors hover:text-teal-200"
           >
-            View all
+            {t("viewAll")}
             <ArrowUpRight className="size-3" />
           </Link>
         }
@@ -32,7 +34,7 @@ export function LatestSignals({ signals }: { signals: Signal[] }) {
       <div className="mt-4 flex-1 space-y-0.5">
         {signals.length === 0 ? (
           <div className="flex min-h-40 items-center justify-center text-xs text-muted">
-            No signals ingested yet.
+            {t("noSignals")}
           </div>
         ) : (
           signals.map((signal) => (
@@ -60,10 +62,10 @@ export function LatestSignals({ signals }: { signals: Signal[] }) {
         )}
       </div>
       <div className="mt-auto flex items-center justify-between border-t border-border-soft pt-3 text-[9px] text-muted-2">
-        <span>{signals.length} recent signals</span>
+        <span>{t("recentSignals", { count: signals.length })}</span>
         <span className="flex items-center gap-1">
           <span className="size-1 rounded-full bg-teal-400" />
-          evidence-first
+          {t("evidenceFirst")}
         </span>
       </div>
     </div>

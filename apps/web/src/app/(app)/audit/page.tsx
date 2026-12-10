@@ -39,7 +39,8 @@ import {
 import { useAudit, useAuditVerify } from "@/lib/api/hooks";
 import type { AuditEvent, AuditFilters } from "@/lib/api/types";
 import { usePermissions } from "@/lib/auth/store";
-import { cn, formatDate, formatRelative, humanizeAction, shortHash } from "@/lib/utils";
+import { useEnumLabel } from "@/lib/labels";
+import { cn, formatDate, formatRelative, shortHash } from "@/lib/utils";
 
 const actionOptions = [
   "risk.created",
@@ -58,6 +59,8 @@ const actionOptions = [
 const entityOptions = ["risk", "action", "approval", "source", "report", "agent_run"];
 
 function AuditRow({ event }: { event: AuditEvent }) {
+  const t = useTranslations("audit");
+  const label = useEnumLabel();
   const [expanded, setExpanded] = React.useState(false);
   return (
     <>
@@ -78,7 +81,7 @@ function AuditRow({ event }: { event: AuditEvent }) {
           </div>
         </TableCell>
         <TableCell>
-          <span className="text-[10px] text-muted">{event.entity_type}</span>
+          <span className="text-[10px] text-muted">{label("entity", event.entity_type)}</span>
           <p className="font-mono text-[8px] text-muted-2">{shortHash(event.entity_id, 10)}</p>
         </TableCell>
         <TableCell className="hidden lg:table-cell">
@@ -94,22 +97,22 @@ function AuditRow({ event }: { event: AuditEvent }) {
             <div className="grid gap-3 lg:grid-cols-[1fr_260px]">
               <div>
                 <p className="mb-1.5 text-[9px] font-semibold uppercase tracking-wider text-muted-2">
-                  Payload
+                  {t("payload")}
                 </p>
                 <JsonBlock value={event.payload} maxHeight="13rem" />
               </div>
               <div className="space-y-2">
                 <div className="rounded-lg border border-border-soft bg-white/[0.02] p-2.5">
-                  <p className="text-[8px] uppercase tracking-wider text-muted-2">Prev hash</p>
-                  <p className="mt-1 break-all font-mono text-[9px] text-muted">{event.prev_hash || "genesis"}</p>
+                  <p className="text-[8px] uppercase tracking-wider text-muted-2">{t("prevHash")}</p>
+                  <p className="mt-1 break-all font-mono text-[9px] text-muted">{event.prev_hash || t("genesis")}</p>
                 </div>
                 <div className="rounded-lg border border-border-soft bg-white/[0.02] p-2.5">
-                  <p className="text-[8px] uppercase tracking-wider text-muted-2">Event hash</p>
+                  <p className="text-[8px] uppercase tracking-wider text-muted-2">{t("eventHash")}</p>
                   <p className="mt-1 break-all font-mono text-[9px] text-teal-300">{event.hash}</p>
                 </div>
                 <div className="flex items-center gap-1 text-[8px] text-muted-2">
                   <Link2 className="size-2.5" />
-                  Entity {event.entity_id}
+                  {t("entityId", { id: event.entity_id })}
                 </div>
               </div>
             </div>
@@ -123,6 +126,8 @@ function AuditRow({ event }: { event: AuditEvent }) {
 export default function AuditPage() {
   const t = useTranslations("audit");
   const common = useTranslations("common");
+  const nav = useTranslations("nav");
+  const label = useEnumLabel();
   const { canViewAudit } = usePermissions();
   const [action, setAction] = React.useState("all");
   const [entity, setEntity] = React.useState("all");
@@ -142,7 +147,11 @@ export default function AuditPage() {
   if (!canViewAudit) {
     return (
       <div className="space-y-5">
-        <PageHeader eyebrow="Governance · Integrity" title={t("title")} description={t("subtitle")} />
+        <PageHeader
+          eyebrow={`${nav("governance")} · ${t("integrity")}`}
+          title={t("title")}
+          description={t("subtitle")}
+        />
         <AccessDenied
           role="admin"
           title={t("adminOnly")}
@@ -168,7 +177,7 @@ export default function AuditPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Governance · Integrity" title={t("title")} description={t("subtitle")}>
+      <PageHeader eyebrow={`${nav("governance")} · ${t("integrity")}`} title={t("title")} description={t("subtitle")}>
         <Button variant="secondary" onClick={() => void verify.refetch()} loading={verify.isFetching}>
           <ShieldCheck />
           {t("verify")}
@@ -207,7 +216,7 @@ export default function AuditPage() {
                       : "border-rose-400/20 bg-rose-400/10 text-rose-200",
                   )}
                 >
-                  SHA-256 hash chain
+                  {t("hashChain")}
                 </span>
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-muted">{t("explain")}</p>
@@ -230,12 +239,12 @@ export default function AuditPage() {
           </div>
         </div>
         <div className="panel p-5">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-2">Integrity model</p>
+          <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-2">{t("integrityModel")}</p>
           <div className="mt-3 space-y-2.5">
             {[
-              ["Append-only", "Events are inserted, never edited."],
-              ["Hash chained", "Each event commits to the previous hash."],
-              ["Verifiable", "One click re-computes the full chain."],
+              [t("appendOnly"), t("appendOnlyBody")],
+              [t("hashChained"), t("hashChainedBody")],
+              [t("verifiable"), t("verifiableBody")],
             ].map(([title, body]) => (
               <div key={title} className="flex items-start gap-2">
                 <CheckCircle2 className="mt-0.5 size-3 shrink-0 text-emerald-400" />
@@ -253,26 +262,26 @@ export default function AuditPage() {
         <div className="grid gap-2 md:grid-cols-[minmax(160px,0.8fr)_minmax(160px,0.8fr)_minmax(220px,1.4fr)_auto]">
           <Select value={action} onValueChange={setAction}>
             <SelectTrigger>
-              <SelectValue placeholder="All actions" />
+              <SelectValue placeholder={t("allActions")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All actions</SelectItem>
+              <SelectItem value="all">{t("allActions")}</SelectItem>
               {actionOptions.map((item) => (
                 <SelectItem key={item} value={item}>
-                  {item}
+                  {label("auditAction", item)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Select value={entity} onValueChange={setEntity}>
             <SelectTrigger>
-              <SelectValue placeholder="All entities" />
+              <SelectValue placeholder={t("allEntities")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All entities</SelectItem>
+              <SelectItem value="all">{t("allEntities")}</SelectItem>
               {entityOptions.map((item) => (
                 <SelectItem key={item} value={item}>
-                  {humanizeAction(item)}
+                  {label("entity", item)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -282,11 +291,11 @@ export default function AuditPage() {
             <Input
               value={actor}
               onChange={(event) => setActor(event.target.value)}
-              placeholder="Filter by actor email"
+              placeholder={t("actorPlaceholder")}
               className="pl-8"
             />
           </div>
-          <Button variant="ghost" size="icon" onClick={reset} disabled={activeFilters === 0} title="Clear filters">
+          <Button variant="ghost" size="icon" onClick={reset} disabled={activeFilters === 0} title={common("clearFilters")}>
             <FilterX />
           </Button>
         </div>
@@ -296,13 +305,13 @@ export default function AuditPage() {
         <div className="flex items-center justify-between border-b border-border-soft px-4 py-3">
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-2">
-              Audit events
+              {t("auditEvents")}
             </span>
             <span className="rounded border border-border bg-white/[0.02] px-1.5 py-0.5 font-mono text-[9px] text-muted-2">
               {audit.data?.total ?? 0}
             </span>
           </div>
-          <span className="text-[9px] text-muted-2">Newest first</span>
+          <span className="text-[9px] text-muted-2">{t("newestFirst")}</span>
         </div>
         <Table>
           <TableHeader>
@@ -326,10 +335,10 @@ export default function AuditPage() {
 
       <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted-2">
         <LockKeyhole className="size-3" />
-        Admin-only view. Every material mutation appends an event.
+        {t("adminOnlyNote")}
         <span className="ml-auto flex items-center gap-1">
           <Copy className="size-3" />
-          Expand a row to inspect its payload and hash linkage.
+          {t("expandHint")}
         </span>
       </div>
       <p className="px-1 text-[10px] leading-relaxed text-muted-2">{common("notLegalAdvice")}</p>

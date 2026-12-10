@@ -33,8 +33,10 @@ import type {
   GraphRAGSearchResult,
   SearchResult,
 } from "@/lib/api/types";
-import { cn, titleCase } from "@/lib/utils";
+import { useEnumLabel } from "@/lib/labels";
+import { cn } from "@/lib/utils";
 
+// Suggested queries run against the English source corpus, so they stay in English.
 const suggestions = [
   "export proceeds",
   "forced labour",
@@ -59,6 +61,7 @@ const entityTone: Record<EntityKind, string> = {
 };
 
 function EntityChip({ kind, label }: { kind: EntityKind; label: string }) {
+  const enumLabel = useEnumLabel();
   return (
     <span
       className={cn(
@@ -67,7 +70,7 @@ function EntityChip({ kind, label }: { kind: EntityKind; label: string }) {
       )}
       title={label}
     >
-      <span className="font-semibold uppercase tracking-wider">{kind}</span>
+      <span className="font-semibold uppercase tracking-wider">{enumLabel("entity", kind)}</span>
       <span className="truncate">{label}</span>
     </span>
   );
@@ -91,7 +94,7 @@ function SearchResultCard({ result, index }: { result: SearchResult; index: numb
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="rounded border border-teal-400/20 bg-teal-400/10 px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wider text-teal-300">
-              Cited chunk
+              {t("citedChunk")}
             </span>
             {isGraphResult(result) && result.origin === "graph" ? (
               <span className="flex items-center gap-1 rounded border border-violet-400/20 bg-violet-400/10 px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wider text-violet-300">
@@ -101,7 +104,7 @@ function SearchResultCard({ result, index }: { result: SearchResult; index: numb
             ) : null}
             <span className="flex items-center gap-1 rounded border border-border bg-white/[0.025] px-1.5 py-0.5 text-[8px] text-muted">
               <Layers3 className="size-2.5" />
-              {result.section_path || "Body"}
+              {result.section_path || t("body")}
             </span>
             <span className="ml-auto flex items-center gap-1.5 text-[9px] text-muted-2">
               {t("relevance")}
@@ -136,7 +139,7 @@ function SearchResultCard({ result, index }: { result: SearchResult; index: numb
               className="mt-1.5 flex items-center gap-1 text-[9px] text-accent hover:text-teal-200"
             >
               {expanded ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
-              {expanded ? "Show less" : "Show full chunk"}
+              {expanded ? t("showLess") : t("showFull")}
             </button>
           ) : null}
 
@@ -144,7 +147,7 @@ function SearchResultCard({ result, index }: { result: SearchResult; index: numb
             <div className="flex min-w-[120px] flex-1 items-center gap-2">
               <Progress value={relevance} className="h-1 max-w-[160px]" indicatorClassName="bg-teal-400" />
               <span className="text-[8px] text-muted-2">
-                {isGraphResult(result) ? t("fusedRelevance") : "hybrid relevance"}
+                {isGraphResult(result) ? t("fusedRelevance") : t("hybridRelevance")}
               </span>
             </div>
             <a
@@ -154,7 +157,7 @@ function SearchResultCard({ result, index }: { result: SearchResult; index: numb
               className="inline-flex items-center gap-1 text-[9px] text-muted transition-colors hover:text-accent"
             >
               <Link2 className="size-3" />
-              Open citation
+              {t("openCitation")}
               <ArrowUpRight className="size-2.5" />
             </a>
             {result.signal_id ? (
@@ -185,7 +188,11 @@ function GraphContextPanel({ data }: { data: GraphRAGResponse }) {
         </div>
         <h2 className="font-display text-sm font-semibold text-slate-100">{t("graphContext")}</h2>
         <span className="ml-auto font-mono text-[9px] text-muted-2">
-          {data.subgraph.nodes.length} nodes · {data.subgraph.edges.length} edges · {data.hops} hops
+          {t("graphStats", {
+            nodes: data.subgraph.nodes.length,
+            edges: data.subgraph.edges.length,
+            hops: data.hops,
+          })}
         </span>
       </div>
       <p className="mt-2 text-[10px] leading-relaxed text-muted">{data.traversal_summary.split(" Strongest path:")[0]}</p>
@@ -244,6 +251,9 @@ function GraphContextPanel({ data }: { data: GraphRAGResponse }) {
 
 export default function SearchPage() {
   const t = useTranslations("search");
+  const nav = useTranslations("nav");
+  const common = useTranslations("common");
+  const signalsT = useTranslations("signals");
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("q") ?? "";
   const [input, setInput] = React.useState(initialQuery);
@@ -289,17 +299,17 @@ export default function SearchPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Intelligence · Evidence" title={t("title")} description={t("subtitle")}>
+      <PageHeader eyebrow={`${nav("intelligence")} · ${common("evidence")}`} title={t("title")} description={t("subtitle")}>
         <Button variant="secondary" asChild>
           <Link href="/graph">
             <Layers3 />
-            Supply-chain graph
+            {nav("graph")}
           </Link>
         </Button>
         <Button variant="secondary" asChild>
           <Link href="/signals">
             <TextSearch />
-            Signal inbox
+            {signalsT("inbox")}
           </Link>
         </Button>
       </PageHeader>
@@ -318,7 +328,7 @@ export default function SearchPage() {
           </div>
           <Button type="submit" size="lg" disabled={input.trim().length < 2} loading={search.isFetching}>
             <SearchIcon />
-            Search evidence
+            {t("submit")}
           </Button>
         </form>
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-muted-2">
@@ -343,7 +353,7 @@ export default function SearchPage() {
           <span>{t("hint")}</span>
           <span className="ml-auto hidden items-center gap-1 sm:flex">
             <Braces className="size-3" />
-            Source chunks only · no generated answer
+            {t("chunksOnly")}
           </span>
         </div>
       </div>
@@ -382,10 +392,10 @@ export default function SearchPage() {
             <EmptyState
               icon={FileSearch}
               title={t("empty")}
-              description="Try a broader phrase, or check that the source chunks have been seeded for this workspace."
+              description={t("emptyBody")}
               action={
                 <Button variant="secondary" size="sm" onClick={() => execute("export proceeds")}>
-                  Try “export proceeds”
+                  {t("tryQuery", { query: "export proceeds" })}
                 </Button>
               }
             />
@@ -393,17 +403,23 @@ export default function SearchPage() {
             <>
               <div className="flex flex-wrap items-center gap-2 px-1">
                 <p className="text-[11px] text-muted">
-                  <span className="font-semibold text-slate-200">{results.length}</span> {t("results")} for{" "}
-                  <span className="text-slate-200">“{submitted}”</span>
+                  {t.rich("resultsFor", {
+                    count: results.length,
+                    query: submitted,
+                    strong: (chunks) => <span className="font-semibold text-slate-200">{chunks}</span>,
+                    em: (chunks) => <span className="text-slate-200">{chunks}</span>,
+                  })}
                 </p>
                 <span className="ml-auto flex items-center gap-1.5 rounded-full border border-border bg-white/[0.02] px-2 py-0.5 text-[9px] text-muted-2">
                   <span className={cn("size-1.5 rounded-full", search.data?.mode === "live" || search.data?.mode === "api" ? "bg-emerald-400" : "bg-amber-400")} />
-                  {search.data?.mode === "api"
-                    ? "semantic (Gemini embeddings)"
-                    : search.data?.mode === "live"
-                      ? "semantic (BGE-M3)"
-                      : "hash-embedding"}{" "}
-                  retrieval{graphMode ? " + graph" : ""}
+                  {t(graphMode ? "retrievalModeGraph" : "retrievalMode", {
+                    mode:
+                      search.data?.mode === "api"
+                        ? t("modeGemini")
+                        : search.data?.mode === "live"
+                          ? t("modeBge")
+                          : t("modeHash"),
+                  })}
                 </span>
               </div>
               {results.map((result, index) => (
@@ -422,8 +438,7 @@ export default function SearchPage() {
                 </>
               ) : null}
               <p className="px-1 text-[9px] leading-relaxed text-muted-2">
-                Ranking is fused across vector similarity and full-text search, then reranked. Scores are
-                relative, not a legal-confidence measure.
+                {t("rankingNote")}
                 {graphMode ? ` ${t("graphRankingNote")}` : ""}
               </p>
             </>
@@ -442,11 +457,11 @@ export default function SearchPage() {
             <p className="mt-2 text-[10px] leading-relaxed text-muted">{t("howBody")}</p>
             <div className="mt-4 space-y-2">
               {[
-                ["01", "Chunk", "Signals are parsed into citeable evidence chunks."],
-                ["02", "Embed", "BGE-M3 vectors land in pgvector alongside full-text indexes."],
-                ["03", "Fuse & rerank", "Both rankings are fused, then reranked for relevance."],
-                ["04", "Traverse", "Graph RAG resolves named suppliers, buyers and obligations, then walks up to 3 hops of the supply-chain graph."],
-                ["05", "Cite", "Only source text is returned. No answer is synthesized."],
+                ["01", t("stepChunk"), t("stepChunkBody")],
+                ["02", t("stepEmbed"), t("stepEmbedBody")],
+                ["03", t("stepFuse"), t("stepFuseBody")],
+                ["04", t("stepTraverse"), t("stepTraverseBody")],
+                ["05", t("stepCite"), t("stepCiteBody")],
               ].map(([step, title, body]) => (
                 <div key={step} className="flex gap-2.5">
                   <span className="flex size-5 shrink-0 items-center justify-center rounded border border-border bg-white/[0.02] font-mono text-[8px] text-muted-2">
@@ -462,7 +477,7 @@ export default function SearchPage() {
           </div>
 
           <div className="panel p-5">
-            <h2 className="font-display text-sm font-semibold text-slate-100">Suggested queries</h2>
+            <h2 className="font-display text-sm font-semibold text-slate-100">{t("suggested")}</h2>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {suggestions.map((item) => (
                 <button
@@ -478,19 +493,18 @@ export default function SearchPage() {
             <div className="mt-4 rounded-lg border border-border-soft bg-white/[0.015] p-3">
               <div className="flex items-center gap-1.5">
                 <ShieldCheck className="size-3 text-emerald-400" />
-                <p className="text-[9px] font-medium text-slate-300">Evidence-first by design</p>
+                <p className="text-[9px] font-medium text-slate-300">{t("evidenceFirst")}</p>
               </div>
               <p className="mt-1 text-[9px] leading-relaxed text-muted-2">
-                Every result is a source chunk with a citation. A reviewer can open the underlying
-                signal and verify the exact language before relying on it.
+                {t("evidenceFirstBody")}
               </p>
             </div>
           </div>
 
           <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.035] p-4">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-amber-200">Review boundary</p>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-amber-200">{common("reviewBoundary")}</p>
             <p className="mt-1.5 text-[10px] leading-relaxed text-amber-100/70">
-              Retrieval helps you find language, not interpret it. {titleCase("not legal advice")}.
+              {t("reviewBoundaryBody")}
             </p>
           </div>
         </aside>
