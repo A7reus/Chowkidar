@@ -256,6 +256,7 @@ async def abuild_signal_chunks(
     citation_label: str,
     section_path: str = "Body",
     extra: dict[str, Any] | None = None,
+    contextual: bool = True,
 ) -> list[Chunk]:
     """Contextual retrieval path used at ingestion.
 
@@ -267,9 +268,14 @@ async def abuild_signal_chunks(
     from app.rag.contextual import generate_chunk_contexts
 
     pieces, strategy = plan_chunks(title=title, raw_text=raw_text, section_path=section_path)
-    contexts, context_meta = await generate_chunk_contexts(
-        title=title, raw_text=raw_text, pieces=[piece for _path, piece in pieces]
-    )
+    if contextual:
+        contexts, context_meta = await generate_chunk_contexts(
+            title=title, raw_text=raw_text, pieces=[piece for _path, piece in pieces]
+        )
+    else:
+        # Callers opt out for short, high-volume items (feed entries) so one
+        # sync cannot spend the free-tier model quota on chunk contexts.
+        contexts, context_meta = None, {"contextual": "template", "contextual_fallback": "skipped"}
     return _assemble(
         title=title,
         jurisdiction=jurisdiction,
