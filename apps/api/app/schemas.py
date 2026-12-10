@@ -637,6 +637,49 @@ class WarehouseExportOut(BaseModel):
     download_url: str
 
 
+class InternalSourceOut(BaseModel):
+    """A source as automation sees it: addressed by its stable slug (stream_key)."""
+
+    slug: str
+    name: str
+    connector: str
+    live_capable: bool
+    status: str
+    last_sync_mode: str | None = None
+    last_synced_at: datetime | None = None
+
+
+class InternalPipelineRunRequest(BaseModel):
+    mode: Literal["mock", "live"] = "mock"
+    source_slugs: list[str] | None = Field(default=None, max_length=20)
+
+
+class WebhookTargetOut(BaseModel):
+    target: str
+
+
+class WebhookStatusOut(BaseModel):
+    enabled: bool
+    signed: bool
+    targets: list[WebhookTargetOut]
+    events: list[str]
+
+
+class WebhookDeliveryOut(BaseModel):
+    target: str
+    outcome: Literal["delivered", "failed", "refused"]
+    ok: bool
+    attempts: int
+    status_code: int | None = None
+    error: str | None = None
+
+
+class WebhookTestResponse(BaseModel):
+    enabled: bool
+    delivery_id: str | None = None
+    results: list[WebhookDeliveryOut]
+
+
 class SignalAnomalyOut(BaseModel):
     source: str
     stream_key: str

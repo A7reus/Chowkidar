@@ -299,8 +299,10 @@ Live connectors and scrapers are implemented for `gdelt`, `federal_register`, an
 | `PIPELINE_LIVE_MAX_SIGNALS` | `6` | Smaller pipeline bound for slower live runs |
 | `PIPELINE_MAX_REPAIR_ATTEMPTS` | `1` | Bounded evidence-repair cycles (0–3) |
 
-The scheduler is the supported ingestion path. n8n remains optional and is not
-the pilot path. With `SCHEDULER_RUN_ON_START=false`, omit `next_run_time`
+The in-process scheduler is the default ingestion path and needs no extra
+infrastructure. A self-hosted n8n workflow can drive the same sync and pipeline
+services through the internal API instead; see [`AUTOMATION.md`](AUTOMATION.md).
+The hosted pilot does not run n8n. With `SCHEDULER_RUN_ON_START=false`, omit `next_run_time`
 entirely so the interval trigger arms normally; an explicit `None` pauses the
 job. Use `scheduler_next_run_at` in `/healthz` or `/api/v1/meta` to confirm the
 job is armed.
@@ -312,7 +314,12 @@ None of these are needed for the demo:
 | Variables | Status |
 |---|---|
 | `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` | Compose service only; the current graph endpoint reads Postgres |
-| `INTERNAL_API_KEY`, `N8N_API_URL` | Optional n8n integration; not the pilot path |
+| `INTERNAL_API_KEY` | Enables `/api/v1/internal/*` for automation (n8n). Empty or the example placeholder keeps the routes disabled (`404`). Compared in constant time against `X-Internal-Key` |
+| `N8N_API_URL` | Reserved; the API does not call n8n |
+| `N8N_CHOWKIDAR_API_URL`, `N8N_PIPELINE_MODE`, `N8N_NOTIFY_WEBHOOK_URL` | Compose and Makefile only: where the n8n container reaches the API (default `http://host.docker.internal:8000`), the pipeline mode the workflow requests (default `mock`), and an optional URL the workflow posts its summary to |
+| `WEBHOOK_URLS` | Comma-separated outbound webhook targets. Empty means off. `https` only, with no private, link-local or reserved addresses; `http` and loopback are accepted only when `APP_ENV=development` |
+| `WEBHOOK_SECRET` | HMAC-SHA256 signing key for `X-Chowkidar-Signature`. Strongly recommended; without it deliveries are unsigned |
+| `WEBHOOK_TIMEOUT_SECONDS`, `WEBHOOK_MAX_ATTEMPTS` | Per-attempt timeout (default 5 s, max 30) and attempts including the first (default 3, max 5) |
 | `ENABLE_SCHEDULER`, `SCHEDULER_INTERVAL_MINUTES`, `SCHEDULER_RUN_ON_START` | In-process scheduler; the supported ingestion path |
 | `SENTRY_DSN` | Optional API error reporting |
 | `POSTHOG_KEY`, `POSTHOG_HOST` | Reserved; no current web/API client |

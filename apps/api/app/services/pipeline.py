@@ -11,6 +11,7 @@ from app.core.audit import record_audit
 from app.core.auth import UserContext
 from app.db.models import AgentRun
 from app.schemas import AgentRunOut, PipelineRunResponse
+from app.services import webhooks
 from app.services.serializers import agent_run_out
 
 WORKFLOW = "ingest_extract_map_score_remediate_verify_repair"
@@ -82,6 +83,14 @@ async def run_pipeline(
         ],
     }
     await session.flush()
+    webhooks.pipeline_completed(
+        session,
+        run_id=str(run.id),
+        trace_id=trace_id,
+        counts=counts,
+        errors=len(errors),
+        actor_email=actor.email,
+    )
     return PipelineRunResponse(
         run=agent_run_out(run),
         message=message,

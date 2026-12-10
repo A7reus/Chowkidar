@@ -433,7 +433,21 @@
     "sessionNote": "গুরুত্বপূর্ণ কাজে মানুষের অনুমোদন থাকে। প্রতিটি পাইপলাইন রান, অনুমোদন ও রিপোর্ট অডিট ট্রেইলে লেখা হয়।",
     "readOnlyNote": "এই অ্যাকাউন্টের ওয়ার্কস্পেসে শুধু পড়ার অনুমতি আছে।",
     "pilotNote": "এই ওয়ার্কস্পেসে সিন্থেটিক পাইলট ডেটা ব্যবহার করা হয়। এটি কোনো প্রোডাকশন গ্রাহক স্থাপনা নয়।",
-    "signOut": "সাইন আউট"
+    "signOut": "সাইন আউট",
+    "webhooks": "আউটবাউন্ড ওয়েবহুক",
+    "webhooksNote": "উচ্চ ও গুরুতর ঝুঁকি, অনুমোদনের সিদ্ধান্ত এবং সম্পন্ন পাইপলাইন রানের খবর নির্ধারিত URL-এ (WEBHOOK_URLS) পাঠানো হয়, HMAC-SHA256 দিয়ে স্বাক্ষর করে। Slack ও Teams-এর ইনকামিং ওয়েবহুক text ঘরটি সরাসরি পড়তে পারে।",
+    "webhooksStatus": "অবস্থা",
+    "webhooksEnabled": "চালু",
+    "webhooksDisabled": "বন্ধ (WEBHOOK_URLS নির্ধারণ করা নেই)",
+    "webhooksTargets": "গন্তব্য",
+    "webhooksSigned": "স্বাক্ষর",
+    "webhooksSignedYes": "HMAC-SHA256",
+    "webhooksSignedNo": "স্বাক্ষরহীন (WEBHOOK_SECRET নির্ধারণ করা নেই)",
+    "webhooksSendTest": "পরীক্ষামূলক ওয়েবহুক পাঠান",
+    "webhooksSending": "পাঠানো হচ্ছে…",
+    "webhooksTestError": "পরীক্ষামূলক ওয়েবহুক পাঠানো যায়নি।",
+    "webhooksDelivered": "পৌঁছেছে (HTTP {status})",
+    "webhooksNotDelivered": "পৌঁছায়নি: {reason}"
   },
   "insights": {
     "heatmapTitle": "ঝুঁকির তাপ-মানচিত্র",

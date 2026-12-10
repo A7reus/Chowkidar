@@ -35,6 +35,8 @@ import type {
   SourceHealth,
   SourceSyncResponse,
   Supplier,
+  WebhookStatus,
+  WebhookTestResponse,
   WarehouseInsights,
   WorkspaceMeta,
 } from "@/lib/api/types";
@@ -72,6 +74,7 @@ export const queryKeys = {
   search: (q: string) => ["search", q] as const,
   graphSearch: (q: string) => ["search", "graph", q] as const,
   pipelineRuns: ["pipeline", "runs"] as const,
+  webhookStatus: ["webhooks", "status"] as const,
   warehouseInsights: ["warehouse", "insights"] as const,
 };
 
@@ -497,6 +500,27 @@ export function useRunPipeline() {
 export function useSourceHealth(): SourceHealth[] {
   const dashboard = useDashboard();
   return dashboard.data?.source_health ?? [];
+}
+
+export function useWebhookStatus(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.webhookStatus,
+    queryFn: () => apiFetch<WebhookStatus>("/api/v1/webhooks/status"),
+    enabled,
+    ...queryOptions,
+  });
+}
+
+export function useSendTestWebhook() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<WebhookTestResponse>("/api/v1/webhooks/test", { method: "POST" }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.auditVerify });
+      void client.invalidateQueries({ queryKey: ["audit"] });
+    },
+  });
 }
 
 export function useWarehouseInsights() {
