@@ -106,3 +106,13 @@ reset:
 	docker compose -f infra/docker-compose.yml up -d postgres neo4j
 	$(MAKE) migrate
 	$(MAKE) seed
+
+.PHONY: preflight reset-hosted
+# Read-only readiness check of the hosted pilot (wakes Render first).
+preflight:
+	python3 scripts/preflight.py $(ARGS)
+
+# Reset the database in DATABASE_URL to the demo baseline and re-link the
+# Supabase pilot accounts. Dry run unless ARGS="--yes --confirm-host <host>".
+reset-hosted:
+	cd apps/api && uv run python -m scripts.reset_hosted $(ARGS)

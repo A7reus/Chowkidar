@@ -223,15 +223,52 @@ Local only:
 make reset
 ```
 
-Hosted synthetic pilot (only if you intend to replace the current pilot data):
+Hosted synthetic pilot (only if you intend to replace the current pilot data).
+Use `reset-hosted`, not the bare seed: the seed truncates `users`, and the
+script re-links the four Supabase pilot accounts to the new rows by role so
+hosted login keeps working. Passwords are not changed.
 
 ```bash
-cd apps/api
-DATABASE_URL='postgresql+psycopg://...' uv run python -m app.db.seed
+# 1. Back up first (section 5).
+# 2. Dry run: prints the target host and current row counts.
+DATABASE_URL='postgresql+psycopg://...' SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... \
+  make reset-hosted
+# 3. Reset: type the printed host back.
+DATABASE_URL='postgresql+psycopg://...' SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... \
+  EMBEDDING_MODE=api RAG_CONTEXTUAL_MODE=llm LLM_MODE=hybrid GEMINI_API_KEY=... \
+  make reset-hosted ARGS="--yes --confirm-host <host> --refresh-evidence"
 ```
 
-The seed truncates and replaces demo data. Never run it against a database with
-real tenant data.
+Set the embedding and contextual variables to the values the API runs with, so
+the reseeded evidence vectors match what hosted queries use. Never run this
+against a database with real tenant data.
+
+### Pre-demo checklist (T-30 minutes)
+
+```bash
+make preflight ARGS="--expect-risks 8"
+```
+
+`scripts/preflight.py` is read-only and stdlib-only. It wakes the Render free
+instance, then checks the following:
+
+- health, and that the deployed revision matches `origin/main`
+- both web origins and their CORS
+- Supabase login and `/auth/me` for all four roles
+- dashboard counts and duplicate risk titles
+- signals and triage
+- hybrid search, including whether its embeddings are semantic
+- Graph RAG
+- evals
+- the approval queue
+- the audit hash chain
+- reports
+- that a viewer gets `403` from the pipeline
+
+Passwords come from `CHOWKIDAR_<ROLE>_PASSWORD` or the gitignored private
+credentials note (`CHOWKIDAR_CREDENTIALS_FILE` overrides its path). It exits
+non-zero on any failure. Re-run it right before going on stage, because Render
+Free sleeps after about 15 idle minutes and the first request then takes 30–60 s.
 
 ---
 
