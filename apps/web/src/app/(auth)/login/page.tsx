@@ -4,6 +4,7 @@ import {
   ArrowRight,
   BadgeCheck,
   BarChart3,
+  BookOpen,
   Building2,
   Check,
   ChevronRight,
@@ -21,6 +22,7 @@ import {
   Sparkles,
   Waypoints,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -95,6 +97,7 @@ const flow = [
 
 export default function LoginPage() {
   const t = useTranslations("login");
+  const docsLink = useTranslations("docsLink");
   const router = useRouter();
   const token = useAuthStore((state) => state.token);
   const hydrated = useAuthStore((state) => state.hydrated);
@@ -162,6 +165,13 @@ export default function LoginPage() {
               <span className="text-muted-2">·</span>
               {passwordAuth ? t("hostedApi") : t("localApi")}
             </div>
+            <Link
+              href="/docs"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white/[0.02] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 transition-colors hover:border-accent/30 hover:text-white"
+            >
+              <BookOpen className="size-3.5 text-accent" aria-hidden />
+              {docsLink("label")}
+            </Link>
             <LanguageToggle />
           </div>
         </header>
@@ -435,6 +445,17 @@ export default function LoginPage() {
                 </p>
               </div>
             </div>
+            <Link
+              href="/docs"
+              className="group mt-4 flex items-center gap-3 rounded-xl border border-border-soft bg-white/[0.018] px-4 py-3 transition-colors hover:border-accent/30"
+            >
+              <BookOpen className="size-4 shrink-0 text-accent" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-medium text-slate-100">{docsLink("loginCta")}</span>
+                <span className="block text-[10px] leading-relaxed text-muted">{docsLink("loginHint")}</span>
+              </span>
+              <ArrowRight className="size-3.5 text-muted-2 transition-transform group-hover:translate-x-0.5 group-hover:text-accent" aria-hidden />
+            </Link>
             <div className="mt-4 flex items-center justify-center gap-2 text-[9px] uppercase tracking-[0.16em] text-muted-2">
               <ShieldCheck className="size-3 text-accent/60" />
               JU_StackMind · JusticeSphere AI · Risk Sentinel

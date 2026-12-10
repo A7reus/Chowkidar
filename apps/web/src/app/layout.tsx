@@ -25,6 +25,7 @@ const notoBengali = Noto_Sans_Bengali({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://ch0wkidar.netlify.app"),
   title: {
     default: "Chowkidar — See the risk. Approve the fix.",
     template: "%s · Chowkidar",
