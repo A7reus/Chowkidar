@@ -28,6 +28,7 @@ import type {
   RiskStatus,
   SearchResponse,
   SignalDetail,
+  SignalEnrichment,
   SignalFilters,
   SignalListResponse,
   Source,
@@ -158,6 +159,21 @@ export function useSignal(id: string | null) {
     queryFn: () => apiFetch<SignalDetail>(`/api/v1/signals/${id}`),
     enabled: Boolean(id),
     ...queryOptions,
+  });
+}
+
+export function useEnrichSignal() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (signalId: string) =>
+      apiFetch<SignalEnrichment>(`/api/v1/signals/${signalId}/enrich`, {
+        method: "POST",
+      }),
+    onSuccess: (_result, signalId) => {
+      void client.invalidateQueries({ queryKey: queryKeys.signal(signalId) });
+      void client.invalidateQueries({ queryKey: queryKeys.auditVerify });
+      void client.invalidateQueries({ queryKey: ["audit"] });
+    },
   });
 }
 

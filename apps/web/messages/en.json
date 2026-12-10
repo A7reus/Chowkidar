@@ -243,7 +243,14 @@
     "openSource": "Open source",
     "detailTitle": "Signal detail",
     "count": "signals",
-    "eligible": "Eligible for extraction"
+    "eligible": "Eligible for extraction",
+    "enrich": "Enrich via Fetch MCP",
+    "enriching": "Fetching via MCP…",
+    "enrichSuccess": "Source page fetched via the Fetch MCP server.",
+    "enrichFailed": "Fetch MCP enrichment failed.",
+    "enrichInjectionWarning": "The fetched page contains prompt-injection markers. Treat it as untrusted.",
+    "enrichmentTitle": "Fetched source page (Fetch MCP)",
+    "enrichmentNote": "Fetched {fetched} for context only. Not cited evidence; the raw source text above is unchanged."
   },
   "sources": {
     "title": "Sources",

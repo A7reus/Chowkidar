@@ -259,6 +259,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/signals/{signal_id}/enrich": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enrich
+         * @description Fetch the signal's source page through the third-party Fetch MCP server.
+         *
+         *     Stores the page text under ``metadata.enrichment``; ``raw_text`` (the cited
+         *     evidence) is never changed.
+         */
+        post: operations["enrich_api_v1_signals__signal_id__enrich_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/suppliers": {
         parameters: {
             query?: never;
@@ -1722,6 +1745,51 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * SignalEnrichmentOut
+         * @description Result of fetching a signal's source URL through the Fetch MCP server.
+         */
+        SignalEnrichmentOut: {
+            /**
+             * Signal Id
+             * Format: uuid
+             */
+            signal_id: string;
+            /** Url */
+            url: string;
+            /** Via */
+            via: string;
+            /** Server */
+            server: string;
+            /** Server Version */
+            server_version: string;
+            /** Transport */
+            transport: string;
+            /** Tool */
+            tool: string;
+            /** Chars */
+            chars: number;
+            /** Truncated */
+            truncated: boolean;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /**
+             * Fetched At
+             * Format: date-time
+             */
+            fetched_at: string;
+            /** Pii Redactions */
+            pii_redactions?: {
+                [key: string]: number;
+            };
+            /**
+             * Prompt Injection Suspected
+             * @default false
+             */
+            prompt_injection_suspected: boolean;
+            /** Excerpt */
+            excerpt: string;
+        };
         /** SignalListResponse */
         SignalListResponse: {
             /** Items */
@@ -2478,6 +2546,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignalDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enrich_api_v1_signals__signal_id__enrich_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Demo-Role"?: string | null;
+            };
+            path: {
+                signal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignalEnrichmentOut"];
                 };
             };
             /** @description Validation Error */

@@ -15,6 +15,7 @@ export type Source = Schema["SourceOut"];
 export type SourceSyncResponse = Schema["SourceSyncResponse"];
 export type Signal = Schema["SignalOut"];
 export type SignalDetail = Schema["SignalDetail"];
+export type SignalEnrichment = Schema["SignalEnrichmentOut"];
 export type SignalListResponse = Schema["SignalListResponse"];
 export type Supplier = Schema["SupplierOut"];
 export type RiskListItem = Schema["RiskListItem"];

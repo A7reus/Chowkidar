@@ -243,7 +243,14 @@
     "openSource": "উৎস খুলুন",
     "detailTitle": "সংকেতের বিবরণ",
     "count": "সংকেত",
-    "eligible": "নিষ্কাশনের জন্য উপযুক্ত"
+    "eligible": "নিষ্কাশনের জন্য উপযুক্ত",
+    "enrich": "Fetch MCP দিয়ে সমৃদ্ধ করুন",
+    "enriching": "MCP দিয়ে আনা হচ্ছে…",
+    "enrichSuccess": "Fetch MCP সার্ভারের মাধ্যমে উৎস পৃষ্ঠা আনা হয়েছে।",
+    "enrichFailed": "Fetch MCP দিয়ে সমৃদ্ধকরণ ব্যর্থ হয়েছে।",
+    "enrichInjectionWarning": "আনা পৃষ্ঠায় প্রম্পট-ইনজেকশনের চিহ্ন আছে। এটিকে অবিশ্বস্ত হিসেবে বিবেচনা করুন।",
+    "enrichmentTitle": "আনা উৎস পৃষ্ঠা (Fetch MCP)",
+    "enrichmentNote": "{fetched} সময়ে শুধু প্রসঙ্গের জন্য আনা হয়েছে। এটি উদ্ধৃত প্রমাণ নয়; উপরের মূল উৎস পাঠ অপরিবর্তিত।"
   },
   "sources": {
     "title": "উৎস",
