@@ -22,6 +22,7 @@ async def run_pipeline(
     *,
     source_ids: list[uuid.UUID] | None,
     mode: str,
+    signal_ids: list[uuid.UUID] | None = None,
 ) -> PipelineRunResponse:
     trace_id = f"run-{uuid.uuid4().hex[:12]}"
     started_at = datetime.now(UTC)
@@ -30,6 +31,7 @@ async def run_pipeline(
         status="running",
         input={
             "source_ids": [str(source_id) for source_id in source_ids] if source_ids else [],
+            "signal_ids": [str(signal_id) for signal_id in signal_ids] if signal_ids else [],
             "mode": mode,
             "actor": actor.email,
         },
@@ -42,7 +44,7 @@ async def run_pipeline(
 
     runner = PipelineRunner(session, actor, mode=mode)
     try:
-        state = await runner.run(source_ids=source_ids, trace_id=trace_id)
+        state = await runner.run(source_ids=source_ids, trace_id=trace_id, signal_ids=signal_ids)
     except Exception as exc:
         run.status = "failed"
         run.error = f"{type(exc).__name__}: {exc}"

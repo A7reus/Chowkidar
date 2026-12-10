@@ -528,6 +528,48 @@ class PipelineRunResponse(BaseModel):
     errors: list[str]
 
 
+class SupplierImportRow(BaseModel):
+    row: int
+    status: Literal["created", "updated", "unchanged", "rejected"]
+    name: str = ""
+    country: str | None = None
+    supplier_id: uuid.UUID | None = None
+    reason: str | None = None
+    changed_fields: list[str] = Field(default_factory=list)
+
+
+class SupplierImportReport(BaseModel):
+    dry_run: bool
+    format: Literal["csv", "xlsx"]
+    filename: str
+    sha256: str
+    total_rows: int
+    created: int
+    updated: int
+    unchanged: int
+    rejected: int
+    rows: list[SupplierImportRow]
+
+
+class DocumentUploadResponse(BaseModel):
+    duplicate: bool
+    signal_id: uuid.UUID
+    source_id: uuid.UUID
+    title: str
+    filename: str
+    sha256: str
+    size_bytes: int
+    content_type: str
+    parser: str
+    pages: int | None = None
+    chars: int
+    truncated: bool = False
+    chunks: int
+    message: str
+    pipeline: PipelineRunResponse | None = None
+    pipeline_error: str | None = None
+
+
 class LineageNode(BaseModel):
     id: str
     kind: Literal[
