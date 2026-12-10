@@ -13,6 +13,7 @@ from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.db.session import check_database
 from app.db.warehouse import close_warehouse
+from app.graph.neo4j_client import close_store
 from app.services.scheduler import shutdown_scheduler, start_scheduler
 
 settings = get_settings()
@@ -50,6 +51,7 @@ async def lifespan(_app: FastAPI):
     yield
     shutdown_scheduler()
     close_warehouse()
+    await close_store()
     logger.info("stopping %s", settings.app_name)
 
 

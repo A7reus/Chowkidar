@@ -22,7 +22,10 @@ structure in four steps:
 
 The graph is built from the existing relational tables, so the feature needs
 no extra infrastructure. ``KnowledgeGraph`` is a plain in-memory adjacency
-structure, which keeps the traversal easy to test and to port to Neo4j later.
+structure. With ``GRAPH_BACKEND=neo4j`` the multi-hop walk in step 3 runs as a
+Cypher variable-length path query over the projection in ``app.graph`` instead,
+and falls back to the in-memory walk when Neo4j is unreachable; the result
+reports which backend actually served the traversal.
 
 The resolution and traversal code is pure and synchronous. Only
 ``load_knowledge_graph`` and ``graph_augmented_search`` touch the database.
@@ -318,11 +321,14 @@ def build_knowledge_graph(
     risk_evidence: Iterable[tuple[Any, Any, Any]] = (),
     signal_chunks: Iterable[tuple[Any, Any]] = (),
     source_names: dict[Any, str] | None = None,
+    late_signals: Iterable[Any] = (),
 ) -> KnowledgeGraph:
     """Build the in-memory knowledge graph from ORM rows (or look-alike objects).
 
     ``risk_evidence`` holds ``(risk_id, evidence_chunk_id, chunk_signal_id)``
     tuples and ``signal_chunks`` holds ``(chunk_id, signal_id)`` tuples.
+    ``late_signals`` are unconnected signals that only a query's retrieval
+    returned; they become nodes but do not influence inferred edges.
     """
     graph = KnowledgeGraph()
     source_names = source_names or {}
@@ -383,21 +389,7 @@ def build_knowledge_graph(
             )
         )
     for signal in signals:
-        source = source_names.get(signal.source_id, "")
-        graph.add_node(
-            KGNode(
-                id=node_id("signal", signal.id),
-                kind="signal",
-                label=_short(signal.title),
-                detail=" · ".join(
-                    part for part in (source, signal.jurisdiction, signal.severity) if part
-                ),
-                priority=signal.severity,
-                jurisdiction=signal.jurisdiction,
-                text=f"{signal.title} {signal.signal_type}",
-                body=_short(signal.summary or "", BODY_CHARS),
-            )
-        )
+        graph.add_node(_signal_node(signal, source_names))
     for obligation in obligations:
         graph.add_node(
             KGNode(
@@ -472,13 +464,38 @@ def build_knowledge_graph(
             graph.add_edge(risk_node, node_id("signal", chunk_signal_id), "cites evidence from")
         if chunk_id:
             graph.link_chunk(str(chunk_id), risk_node)
-    for chunk_id, signal_id in signal_chunks:
-        if signal_id:
-            graph.link_chunk(str(chunk_id), node_id("signal", signal_id))
 
     _link_named_entities_to_policies(graph)
     _infer_policy_links(graph)
+
+    # Signals loaded only because retrieval returned them have no stored
+    # relationships. They are added after the IDF-weighted policy inference so
+    # the inferred edges do not change with the query (and match the Neo4j
+    # projection, which is built without them). The IDF is then rebuilt so
+    # entity resolution still sees every node.
+    late = [signal for signal in late_signals if node_id("signal", signal.id) not in graph.nodes]
+    for signal in late:
+        graph.add_node(_signal_node(signal, source_names))
+    if late:
+        graph._idf = {}
+    for chunk_id, signal_id in signal_chunks:
+        if signal_id:
+            graph.link_chunk(str(chunk_id), node_id("signal", signal_id))
     return graph
+
+
+def _signal_node(signal: Any, source_names: dict[Any, str]) -> KGNode:
+    source = source_names.get(signal.source_id, "")
+    return KGNode(
+        id=node_id("signal", signal.id),
+        kind="signal",
+        label=_short(signal.title),
+        detail=" · ".join(part for part in (source, signal.jurisdiction, signal.severity) if part),
+        priority=signal.severity,
+        jurisdiction=signal.jurisdiction,
+        text=f"{signal.title} {signal.signal_type}",
+        body=_short(signal.summary or "", BODY_CHARS),
+    )
 
 
 def _link_named_entities_to_policies(graph: KnowledgeGraph) -> None:
@@ -714,16 +731,27 @@ class TraversalResult:
 
 
 def traverse_from_seeds(
-    graph: KnowledgeGraph, seeds: Sequence[Seed], *, hops: int
+    graph: KnowledgeGraph,
+    seeds: Sequence[Seed],
+    *,
+    hops: int,
+    walks: dict[str, dict[str, Reach]] | None = None,
 ) -> TraversalResult:
+    """Combine per-seed walks into node states.
+
+    ``walks`` holds precomputed walks keyed by seed node id (the Neo4j backend
+    passes them in); any seed without one is walked in memory.
+    """
     states: dict[str, NodeState] = {}
     by_origin: dict[str, dict[str, float]] = {}
-    walks: dict[str, dict[str, Reach]] = {}
+    walks = dict(walks or {})
     for seed in seeds:
         walk = walks.get(seed.node_id)
         if walk is None:
             walk = traverse(graph, seed.node_id, hops=hops)
             walks[seed.node_id] = walk
+        if seed.node_id not in walk:
+            continue
         origin_scores = by_origin.setdefault(seed.origin, {})
         for reached_id, reach in walk.items():
             relevance = seed.weight * HOP_DECAY**reach.hop
@@ -808,6 +836,10 @@ class GraphRAGResult:
     paths: list[TraversalPath]
     traversal_summary: str
     mode: str
+    # Backend that actually ran the multi-hop traversal, and why it differs
+    # from GRAPH_BACKEND when Neo4j was configured but not used.
+    graph_backend: str = "postgres"
+    graph_backend_note: str | None = None
 
 
 @dataclass
@@ -830,15 +862,10 @@ def _hit_weight(rank: int) -> float:
     return max(0.4, 0.9 - 0.1 * (rank - 1))
 
 
-def build_graph_context(
-    graph: KnowledgeGraph,
-    query: str,
-    hits: Sequence[SearchHit],
-    *,
-    hops: int = 2,
-    max_nodes: int = MAX_SUBGRAPH_NODES,
-) -> GraphContext:
-    """Resolve entities for a query and its retrieved chunks, then traverse."""
+def resolve_seeds(
+    graph: KnowledgeGraph, query: str, hits: Sequence[SearchHit]
+) -> tuple[list[EntityMention], list[Seed]]:
+    """Traversal seeds from the query text and the retrieved chunks."""
     entities = resolve_query_entities(graph, query)
     seeds: list[Seed] = [
         Seed(
@@ -869,8 +896,21 @@ def build_graph_context(
                     origin=origin,
                 )
             )
+    return entities, seeds
 
-    traversal = traverse_from_seeds(graph, seeds, hops=hops)
+
+def build_graph_context(
+    graph: KnowledgeGraph,
+    query: str,
+    hits: Sequence[SearchHit],
+    *,
+    hops: int = 2,
+    max_nodes: int = MAX_SUBGRAPH_NODES,
+    walks: dict[str, dict[str, Reach]] | None = None,
+) -> GraphContext:
+    """Resolve entities for a query and its retrieved chunks, then traverse."""
+    entities, seeds = resolve_seeds(graph, query, hits)
+    traversal = traverse_from_seeds(graph, seeds, hops=hops, walks=walks)
     states = traversal.states
 
     ranked = sorted(
@@ -1091,6 +1131,8 @@ def fuse(
     graph_chunks: Sequence[tuple[Any, str]] = (),
     max_nodes: int = MAX_SUBGRAPH_NODES,
     context: GraphContext | None = None,
+    graph_backend: str = "postgres",
+    graph_backend_note: str | None = None,
 ) -> GraphRAGResult:
     """Combine retrieval hits with graph context into a ``GraphRAGResult``.
 
@@ -1162,6 +1204,8 @@ def fuse(
             context, node_count=len(nodes), edge_count=len(edges), hops=hops
         ),
         mode=mode,
+        graph_backend=graph_backend,
+        graph_backend_note=graph_backend_note,
     )
 
 
@@ -1191,10 +1235,45 @@ def graph_evidence_targets(
 MAX_GRAPH_ROWS = 500
 
 
-async def load_knowledge_graph(
+@dataclass
+class GraphRows:
+    """Relational rows the knowledge graph is built from."""
+
+    company: Any | None
+    suppliers: Sequence[Any]
+    buyers: Sequence[Any]
+    policies: Sequence[Any]
+    signals: Sequence[Any]
+    obligations: Sequence[Any]
+    risks: Sequence[Any]
+    risk_evidence: list[tuple[Any, Any, Any]]
+    signal_chunks: list[tuple[Any, Any]]
+    source_names: dict[Any, str]
+    sources: Sequence[Any] = ()
+    # Unconnected signals loaded only because the current retrieval returned them.
+    late_signals: Sequence[Any] = ()
+
+
+def build_graph_from_rows(rows: GraphRows) -> KnowledgeGraph:
+    return build_knowledge_graph(
+        company=rows.company,
+        suppliers=rows.suppliers,
+        buyers=rows.buyers,
+        policies=rows.policies,
+        signals=rows.signals,
+        obligations=rows.obligations,
+        risks=rows.risks,
+        risk_evidence=rows.risk_evidence,
+        signal_chunks=rows.signal_chunks,
+        source_names=rows.source_names,
+        late_signals=rows.late_signals,
+    )
+
+
+async def load_graph_rows(
     session: AsyncSession, *, extra_signal_ids: Iterable[uuid.UUID] = ()
-) -> KnowledgeGraph:
-    """Load the relational supply-chain graph for the workspace company."""
+) -> GraphRows:
+    """Load the relational supply-chain rows for the workspace company."""
     company = (await session.execute(select(Company).limit(1))).scalar_one_or_none()
     suppliers = (
         (await session.execute(select(Supplier).order_by(Supplier.tier, Supplier.name)))
@@ -1232,6 +1311,7 @@ async def load_knowledge_graph(
     for _risk_id, _chunk_id, chunk_signal_id in evidence_rows:
         if chunk_signal_id is not None:
             wanted_signals.add(chunk_signal_id)
+    connected_signals = set(wanted_signals)
     wanted_signals.update(extra_signal_ids)
     signal_stmt = select(Signal).where(
         or_(Signal.id.in_(wanted_signals), Signal.supplier_id.is_not(None))
@@ -1247,6 +1327,12 @@ async def load_knowledge_graph(
         .scalars()
         .all()
     )
+    late_signals = [
+        signal
+        for signal in signals
+        if signal.id not in connected_signals and signal.supplier_id is None
+    ]
+    late_ids = {signal.id for signal in late_signals}
     signal_ids = [signal.id for signal in signals]
     signal_chunks = (
         (
@@ -1259,19 +1345,30 @@ async def load_knowledge_graph(
         if signal_ids
         else []
     )
-    source_rows = (await session.execute(select(Source.id, Source.name))).all()
+    sources = (await session.execute(select(Source).order_by(Source.name))).scalars().all()
 
-    return build_knowledge_graph(
+    return GraphRows(
         company=company,
         suppliers=suppliers,
         buyers=buyers,
         policies=policies,
-        signals=signals,
+        signals=[signal for signal in signals if signal.id not in late_ids],
         obligations=obligations,
         risks=risks,
         risk_evidence=[(row[0], row[1], row[2]) for row in evidence_rows],
         signal_chunks=[(row[0], row[1]) for row in signal_chunks],
-        source_names={row[0]: row[1] for row in source_rows},
+        source_names={source.id: source.name for source in sources},
+        sources=sources,
+        late_signals=late_signals,
+    )
+
+
+async def load_knowledge_graph(
+    session: AsyncSession, *, extra_signal_ids: Iterable[uuid.UUID] = ()
+) -> KnowledgeGraph:
+    """Load the relational supply-chain graph for the workspace company."""
+    return build_graph_from_rows(
+        await load_graph_rows(session, extra_signal_ids=extra_signal_ids)
     )
 
 
@@ -1303,6 +1400,7 @@ async def graph_augmented_search(
     limit: int = 8,
     hops: int = 2,
     retriever: Retriever = search_evidence,
+    walk_provider: WalkProvider | None = None,
 ) -> GraphRAGResult:
     """Hybrid retrieval + entity resolution + multi-hop traversal + fusion."""
     hops = max(1, min(hops, 3))
@@ -1311,9 +1409,47 @@ async def graph_augmented_search(
         session,
         extra_signal_ids=[hit.chunk.signal_id for hit in hits if hit.chunk.signal_id],
     )
-    context = build_graph_context(graph, query, hits, hops=hops)
+    walk_provider = walk_provider or _configured_walk_provider()
+    walks: dict[str, dict[str, Reach]] | None = None
+    backend, note = "postgres", None
+    if walk_provider is not None:
+        _entities, seeds = resolve_seeds(graph, query, hits)
+        outcome = await walk_provider(graph, [seed.node_id for seed in seeds], hops)
+        walks, backend, note = outcome.walks, outcome.backend, outcome.note
+    context = build_graph_context(graph, query, hits, hops=hops, walks=walks)
     targets = graph_evidence_targets(graph, context)
     graph_chunks = await _load_graph_chunks(session, graph, targets, limit=limit)
     return fuse(
-        graph, query, hits, hops=hops, limit=limit, graph_chunks=graph_chunks, context=context
+        graph,
+        query,
+        hits,
+        hops=hops,
+        limit=limit,
+        graph_chunks=graph_chunks,
+        context=context,
+        graph_backend=backend,
+        graph_backend_note=note,
     )
+
+
+@dataclass
+class WalkOutcome:
+    """Per-seed walks from an external graph store, or ``None`` to walk in
+    memory, plus the backend that actually served the traversal."""
+
+    walks: dict[str, dict[str, Reach]] | None
+    backend: str
+    note: str | None = None
+
+
+WalkProvider = Callable[[KnowledgeGraph, list[str], int], Awaitable[WalkOutcome]]
+
+
+def _configured_walk_provider() -> WalkProvider | None:
+    from app.core.config import get_settings
+
+    if get_settings().graph_backend != "neo4j":
+        return None
+    from app.graph.backend import neo4j_walk_provider
+
+    return neo4j_walk_provider
