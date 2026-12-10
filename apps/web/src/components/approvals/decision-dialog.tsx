@@ -27,8 +27,9 @@ const schema = z.object({
   rationale: z
     .string()
     .trim()
-    .min(12, "Write at least 12 characters so the decision is reviewable.")
-    .max(2000, "Keep the rationale under 2,000 characters."),
+    // Messages are translation keys in the `approvals` namespace, resolved when displayed.
+    .min(12, "validationMin")
+    .max(2000, "validationMax"),
 });
 
 type Values = z.infer<typeof schema>;
@@ -45,6 +46,7 @@ export function ApprovalDecisionDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useTranslations("approvals");
+  const common = useTranslations("common");
   const decide = useDecideApproval();
   const {
     register,
@@ -71,14 +73,12 @@ export function ApprovalDecisionDialog({
       });
       toast.success(t("decided"), {
         description:
-          decision === "approve"
-            ? "The remediation was approved and written to the audit trail."
-            : "The rejection was recorded in the audit trail.",
+          decision === "approve" ? t("approvedBody") : t("rejectedBody"),
       });
       onOpenChange(false);
       reset();
     } catch (error) {
-      toast.error("Could not record the decision.", {
+      toast.error(t("decisionFailed"), {
         description: error instanceof Error ? error.message : undefined,
       });
     }
@@ -110,10 +110,10 @@ export function ApprovalDecisionDialog({
               {t("action")}
             </p>
             <p className="mt-1 text-sm font-medium text-slate-100">
-              {approval.action_title ?? "Remediation action"}
+              {approval.action_title ?? common("remediationAction")}
             </p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted">
-              {approval.risk_title ?? "Risk record"}
+              {approval.risk_title ?? common("riskRecord")}
             </p>
           </div>
         ) : null}
@@ -128,16 +128,16 @@ export function ApprovalDecisionDialog({
               className="min-h-28"
             />
             {errors.rationale ? (
-              <p className="text-[10px] text-rose-300">{errors.rationale.message}</p>
+              <p className="text-[10px] text-rose-300">{t(errors.rationale.message ?? "validationMin")}</p>
             ) : (
               <p className="text-[10px] text-muted-2">
-                This note becomes part of the immutable audit trail.
+                {t("rationaleNote")}
               </p>
             )}
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              {t("rationale") ? "Cancel" : "Cancel"}
+              {common("cancel")}
             </Button>
             <Button
               type="submit"

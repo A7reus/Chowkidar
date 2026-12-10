@@ -1,3 +1,5 @@
+import { useTranslations } from "next-intl";
+
 import { cn } from "@/lib/utils";
 
 const colors: Record<string, string> = {
@@ -22,6 +24,7 @@ export function ScoreRing({
   className?: string;
   showLabel?: boolean;
 }) {
+  const t = useTranslations("common");
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.max(0, Math.min(100, score));
@@ -60,7 +63,7 @@ export function ScoreRing({
         </span>
         {showLabel ? (
           <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-2">
-            risk score
+            {t("riskScore")}
           </span>
         ) : null}
       </div>

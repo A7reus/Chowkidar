@@ -28,32 +28,32 @@ const formats: Array<{
   icon: React.ComponentType<{ className?: string }>;
   titleKey: "pdf" | "json" | "markdown";
   descKey: "pdfDesc" | "jsonDesc" | "markdownDesc";
+  buttonKey: "generatePdf" | "generateJson" | "generateMarkdown";
   accent: string;
-  button: string;
 }> = [
   {
     format: "pdf",
     icon: FileText,
     titleKey: "pdf",
     descKey: "pdfDesc",
+    buttonKey: "generatePdf",
     accent: "border-rose-400/20 bg-rose-400/10 text-rose-300",
-    button: "Generate PDF",
   },
   {
     format: "json",
     icon: Braces,
     titleKey: "json",
     descKey: "jsonDesc",
+    buttonKey: "generateJson",
     accent: "border-sky-400/20 bg-sky-400/10 text-sky-300",
-    button: "Generate JSON",
   },
   {
     format: "markdown",
     icon: FileCode2,
     titleKey: "markdown",
     descKey: "markdownDesc",
+    buttonKey: "generateMarkdown",
     accent: "border-violet-400/20 bg-violet-400/10 text-violet-300",
-    button: "Generate Markdown",
   },
 ];
 
@@ -68,6 +68,7 @@ function reportCounts(report: Report): Record<string, number> {
 export default function ReportsPage() {
   const t = useTranslations("reports");
   const common = useTranslations("common");
+  const nav = useTranslations("nav");
   const { canGenerateReports } = usePermissions();
   const reports = useReports();
   const generateReport = useGenerateReport();
@@ -84,16 +85,16 @@ export default function ReportsPage() {
         try {
           await downloadReportFile(report);
           toast.success(t("generated"), {
-            description: "The download should begin automatically.",
+            description: t("generatedBody"),
           });
         } catch (error) {
-          toast.error("Report created, but the download failed.", {
+          toast.error(t("downloadFailedAfterCreate"), {
             description: error instanceof Error ? error.message : undefined,
           });
         }
       },
       onError: (error) =>
-        toast.error("Could not generate the report.", {
+        toast.error(t("generateFailed"), {
           description: error instanceof Error ? error.message : undefined,
         }),
     });
@@ -104,7 +105,7 @@ export default function ReportsPage() {
     try {
       await downloadReportFile(report);
     } catch (error) {
-      toast.error("Could not download the report.", {
+      toast.error(t("downloadFailed"), {
         description: error instanceof Error ? error.message : undefined,
       });
     } finally {
@@ -116,11 +117,11 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Act · Audit pack" title={t("title")} description={t("subtitle")}>
+      <PageHeader eyebrow={`${nav("act")} · ${t("auditPack")}`} title={t("title")} description={t("subtitle")}>
         <Button variant="secondary" asChild>
           <a href="/audit">
             <ShieldCheck />
-            Audit trail
+            {nav("audit")}
           </a>
         </Button>
         {latest ? (
@@ -130,7 +131,7 @@ export default function ReportsPage() {
             loading={downloading === latest.id}
           >
             <Download />
-            Latest
+            {t("latest")}
           </Button>
         ) : null}
       </PageHeader>
@@ -138,9 +139,9 @@ export default function ReportsPage() {
       {!canGenerateReports ? (
         <RoleHint
           role="analyst"
-          title="Report generation requires analyst access"
-          body="You can download existing reports as a member of this workspace. Generating a fresh audit pack requires Analyst or Admin access."
-          label="Switch to Analyst"
+          title={t("analystRequiredTitle")}
+          body={t("analystRequiredBody")}
+          label={common("switchAnalyst")}
         />
       ) : null}
 
@@ -168,7 +169,7 @@ export default function ReportsPage() {
                 disabled={!canGenerateReports}
               >
                 {item.format === "pdf" ? <FileText /> : <Download />}
-                {loading ? t("generating") : item.button}
+                {loading ? t("generating") : t(item.buttonKey)}
               </Button>
             </div>
           );
@@ -183,7 +184,7 @@ export default function ReportsPage() {
             </h2>
             <p className="mt-0.5 text-[10px] text-muted">{t("recentSub")}</p>
           </div>
-          <Button variant="ghost" size="icon-sm" onClick={() => void reports.refetch()} title="Refresh">
+          <Button variant="ghost" size="icon-sm" onClick={() => void reports.refetch()} title={common("refresh")}>
             <RefreshCw />
           </Button>
         </div>
@@ -192,7 +193,7 @@ export default function ReportsPage() {
           <EmptyState
             icon={FileText}
             title={t("empty")}
-            description="Choose a format above. The report will include the current risk register, evidence citations, methodology, and limitations."
+            description={t("emptyBody")}
             className="border-0 bg-transparent py-12"
           />
         ) : (
@@ -225,8 +226,11 @@ export default function ReportsPage() {
                         </span>
                       </div>
                       <p className="mt-1 truncate text-[11px] text-slate-300">
-                        {counts.risks ?? 0} risks · {counts.critical ?? 0} critical ·{" "}
-                        {counts.pending_approvals ?? 0} pending approvals
+                        {t("countsLine", {
+                          risks: counts.risks ?? 0,
+                          critical: counts.critical ?? 0,
+                          pending: counts.pending_approvals ?? 0,
+                        })}
                       </p>
                     </div>
                   </div>
@@ -255,16 +259,16 @@ export default function ReportsPage() {
         <div className="panel p-5">
           <div className="flex items-center gap-2">
             <Info className="size-4 text-sky-300" />
-            <h2 className="font-display text-sm font-semibold text-slate-100">What is inside</h2>
+            <h2 className="font-display text-sm font-semibold text-slate-100">{t("inside")}</h2>
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {[
-              "Executive summary and risk counts",
-              "Prioritized risk register with scores",
-              "Evidence quotes and citation links",
-              "Suggested remediation and owners",
-              "Approval decisions and audit context",
-              "Methodology and explicit limitations",
+              t("insideSummary"),
+              t("insideRegister"),
+              t("insideEvidence"),
+              t("insideRemediation"),
+              t("insideApprovals"),
+              t("insideMethodology"),
             ].map((item) => (
               <div key={item} className="flex items-start gap-2 rounded-lg border border-border-soft bg-white/[0.015] p-2.5">
                 <ShieldCheck className="mt-0.5 size-3 shrink-0 text-teal-400" />
@@ -276,16 +280,13 @@ export default function ReportsPage() {
         <div className="panel p-5">
           <div className="flex items-center gap-2">
             <FileText className="size-4 text-muted" />
-            <h2 className="font-display text-sm font-semibold text-slate-100">Methodology & limits</h2>
+            <h2 className="font-display text-sm font-semibold text-slate-100">{t("methodology")}</h2>
           </div>
           <p className="mt-3 text-[10px] leading-relaxed text-muted">
-            Weighted score = ((severity × 0.40 + likelihood × 0.35 + exposure × 0.25) / 4) × 100.
-            Priority thresholds: critical ≥ 80, high ≥ 60, medium ≥ 35.
+            {t("methodologyFormula")}
           </p>
           <p className="mt-2 text-[10px] leading-relaxed text-muted">
-            This pilot uses a fictional company and a small set of synthetic and public-source
-            signals. Coverage is not exhaustive; absence of a signal is not evidence of compliance.
-            Potential name matches are not findings.
+            {t("methodologyLimits")}
           </p>
           <p className="mt-3 border-t border-border-soft pt-3 text-[10px] leading-relaxed text-amber-100/60">
             {common("notLegalAdvice")}

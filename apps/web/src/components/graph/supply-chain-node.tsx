@@ -8,9 +8,11 @@ import {
   Scale,
   ShieldAlert,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
-import { cn, titleCase } from "@/lib/utils";
+import { useEnumLabel } from "@/lib/labels";
+import { cn } from "@/lib/utils";
 
 export type SupplyNodeData = {
   label: string;
@@ -27,35 +29,30 @@ const kindStyles = {
     border: "border-teal-400/35",
     bg: "bg-teal-400/[0.055]",
     iconClass: "border-teal-400/25 bg-teal-400/10 text-teal-300",
-    label: "Company",
   },
   supplier: {
     icon: Factory,
     border: "border-border",
     bg: "bg-[#0b1525]",
     iconClass: "border-border bg-white/[0.03] text-slate-300",
-    label: "Supplier",
   },
   risk: {
     icon: ShieldAlert,
     border: "border-rose-400/25",
     bg: "bg-[#180d16]",
     iconClass: "border-rose-400/20 bg-rose-400/10 text-rose-300",
-    label: "Risk",
   },
   obligation: {
     icon: Scale,
     border: "border-sky-400/25",
     bg: "bg-[#0a1524]",
     iconClass: "border-sky-400/20 bg-sky-400/10 text-sky-300",
-    label: "Obligation",
   },
   policy: {
     icon: FileText,
     border: "border-violet-400/25",
     bg: "bg-[#120f22]",
     iconClass: "border-violet-400/20 bg-violet-400/10 text-violet-300",
-    label: "Policy",
   },
 } as const;
 
@@ -67,6 +64,8 @@ const priorityDot: Record<string, string> = {
 };
 
 export function SupplyNode({ data, selected }: NodeProps<SupplyNodeType>) {
+  const t = useTranslations("graph");
+  const label = useEnumLabel();
   const style = kindStyles[data.kind];
   const Icon = style.icon;
   return (
@@ -88,12 +87,12 @@ export function SupplyNode({ data, selected }: NodeProps<SupplyNodeType>) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-1">
             <span className="text-[8px] font-semibold uppercase tracking-[0.14em] text-muted-2">
-              {style.label}
+              {t(data.kind)}
             </span>
             {data.priority ? (
               <span className="flex items-center gap-1 text-[8px] capitalize text-muted">
                 <span className={cn("size-1 rounded-full", priorityDot[data.priority] ?? priorityDot.low)} />
-                {titleCase(data.priority)}
+                {label("priority", data.priority)}
               </span>
             ) : null}
           </div>

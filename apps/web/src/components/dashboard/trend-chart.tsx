@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { formatDate } from "@/lib/utils";
@@ -12,6 +13,7 @@ type TrendTooltipProps = {
 };
 
 function TrendTooltip({ active, label, payload }: TrendTooltipProps) {
+  const t = useTranslations("dashboard");
   if (!active || !payload?.length) return null;
   return (
     <div className="chart-tooltip">
@@ -22,7 +24,9 @@ function TrendTooltip({ active, label, payload }: TrendTooltipProps) {
         {payload.map((item) => (
           <div key={String(item.dataKey)} className="flex items-center gap-2 text-xs">
             <span className="size-1.5 rounded-full" style={{ background: item.color }} />
-            <span className="capitalize text-muted">{String(item.dataKey)}</span>
+            <span className="capitalize text-muted">
+              {item.dataKey === "open" ? t("seriesOpen") : item.dataKey === "high" ? t("seriesHigh") : String(item.dataKey)}
+            </span>
             <span className="ml-auto font-mono font-semibold text-slate-100">{item.value}</span>
           </div>
         ))}

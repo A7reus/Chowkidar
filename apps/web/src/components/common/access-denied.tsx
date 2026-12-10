@@ -1,6 +1,7 @@
 "use client";
 
 import { LockKeyhole, ShieldAlert } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 
@@ -10,6 +11,7 @@ import type { Role } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 function useSwitchRole() {
+  const t = useTranslations("common");
   const switchRole = useAuthStore((state) => state.switchRole);
   const isDemo = useAuthStore((state) => Boolean(state.user?.is_demo));
   const [loading, setLoading] = React.useState(false);
@@ -19,7 +21,7 @@ function useSwitchRole() {
       await switchRole(role);
       window.location.reload();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not switch demo role.");
+      toast.error(error instanceof Error ? error.message : t("switchRoleFailed"));
       setLoading(false);
     }
   };
@@ -39,6 +41,7 @@ export function AccessDenied({
   label: string;
   className?: string;
 }) {
+  const t = useTranslations("common");
   const { change, loading, isDemo } = useSwitchRole();
   return (
     <div
@@ -59,7 +62,7 @@ export function AccessDenied({
         </Button>
       ) : (
         <p className="mt-4 text-[10px] text-muted-2">
-          Access is managed by a workspace administrator.
+          {t("accessManaged")}
         </p>
       )}
     </div>
@@ -79,6 +82,7 @@ export function RoleHint({
   label: string;
   className?: string;
 }) {
+  const t = useTranslations("common");
   const { change, loading, isDemo } = useSwitchRole();
   return (
     <div
@@ -101,7 +105,7 @@ export function RoleHint({
           {label}
         </Button>
       ) : (
-        <span className="shrink-0 text-[10px] text-muted-2">Managed by an administrator</span>
+        <span className="shrink-0 text-[10px] text-muted-2">{t("managedByAdmin")}</span>
       )}
     </div>
   );

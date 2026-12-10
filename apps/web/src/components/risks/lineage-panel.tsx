@@ -20,7 +20,8 @@ import { ErrorState } from "@/components/common/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRiskLineage } from "@/lib/api/hooks";
 import type { LineageNode } from "@/lib/api/types";
-import { cn, formatDate, formatRelative, titleCase } from "@/lib/utils";
+import { useEnumLabel } from "@/lib/labels";
+import { cn, formatDate, formatRelative } from "@/lib/utils";
 
 const KIND_META: Record<string, { icon: LucideIcon; labelKey: string; tone: string }> = {
   source: { icon: Landmark, labelKey: "lineageSource", tone: "text-sky-300 border-sky-400/20 bg-sky-400/10" },
@@ -113,6 +114,7 @@ function ChainNode({
 
 export function LineagePanel({ riskId }: { riskId: string }) {
   const t = useTranslations("risks");
+  const label = useEnumLabel();
   const lineage = useRiskLineage(riskId);
 
   if (lineage.isLoading) {
@@ -234,7 +236,7 @@ export function LineagePanel({ riskId }: { riskId: string }) {
                 {auditEvents.slice(-5).map((event) => (
                   <li key={event.id} className="flex items-start justify-between gap-2 text-[10px]">
                     <div className="min-w-0">
-                      <p className="truncate text-slate-300">{titleCase(event.action)}</p>
+                      <p className="truncate text-slate-300">{label("auditAction", event.action)}</p>
                       <p className="truncate text-[9px] text-muted-2">{event.actor_email}</p>
                     </div>
                     <span className="shrink-0 text-[9px] text-muted-2">

@@ -41,11 +41,15 @@ import {
 } from "@/components/ui/table";
 import { useRisks, useSuppliers } from "@/lib/api/hooks";
 import type { RiskFilters, RiskListItem } from "@/lib/api/types";
-import { cn, formatRelative, titleCase } from "@/lib/utils";
+import { useEnumLabel } from "@/lib/labels";
+import { cn, formatRelative } from "@/lib/utils";
 
 const priorityOrder = ["critical", "high", "medium", "low"] as const;
 
 function RiskTableRow({ risk }: { risk: RiskListItem }) {
+  const t = useTranslations("risks");
+  const common = useTranslations("common");
+  const label = useEnumLabel();
   const router = useRouter();
   return (
     <TableRow
@@ -63,7 +67,7 @@ function RiskTableRow({ risk }: { risk: RiskListItem }) {
             {risk.title}
           </p>
           <p className="mt-1 line-clamp-1 text-[10px] text-muted-2">
-            {risk.obligation_title ?? titleCase(risk.category)} ·{" "}
+            {risk.obligation_title ?? label("category", risk.category)} ·{" "}
             {formatRelative(risk.created_at)}
           </p>
         </div>
@@ -74,7 +78,7 @@ function RiskTableRow({ risk }: { risk: RiskListItem }) {
             {risk.supplier_name?.slice(0, 2).toUpperCase() ?? "CO"}
           </div>
           <span className="max-w-[150px] truncate text-[11px] text-slate-300">
-            {risk.supplier_name ?? "Company-level"}
+            {risk.supplier_name ?? common("companyLevel")}
           </span>
         </div>
       </TableCell>
@@ -92,11 +96,11 @@ function RiskTableRow({ risk }: { risk: RiskListItem }) {
       </TableCell>
       <TableCell className="hidden sm:table-cell">
         <div className="flex items-center gap-3 text-[10px] text-muted-2">
-          <span className="flex items-center gap-1" title={`${risk.evidence_count} evidence items`}>
+          <span className="flex items-center gap-1" title={t("evidenceItems", { count: risk.evidence_count })}>
             <FileSearch className="size-3" />
             {risk.evidence_count}
           </span>
-          <span className="flex items-center gap-1" title={`${risk.action_count} actions`}>
+          <span className="flex items-center gap-1" title={t("actionItems", { count: risk.action_count })}>
             <ListChecks className="size-3" />
             {risk.action_count}
           </span>
@@ -110,6 +114,7 @@ function RiskTableRow({ risk }: { risk: RiskListItem }) {
 }
 
 function RiskMobileCard({ risk }: { risk: RiskListItem }) {
+  const common = useTranslations("common");
   return (
     <Link
       href={`/risks/${risk.id}`}
@@ -128,7 +133,7 @@ function RiskMobileCard({ risk }: { risk: RiskListItem }) {
       </div>
       <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-muted">{risk.description}</p>
       <div className="mt-3 flex items-center justify-between border-t border-border-soft pt-2.5">
-        <span className="text-[10px] text-muted-2">{risk.supplier_name ?? "Company-level"}</span>
+        <span className="text-[10px] text-muted-2">{risk.supplier_name ?? common("companyLevel")}</span>
         <span className="flex items-center gap-1 text-[9px] text-muted-2">
           <FileSearch className="size-3" /> {risk.evidence_count}
           <span className="mx-1">·</span>
@@ -142,6 +147,8 @@ function RiskMobileCard({ risk }: { risk: RiskListItem }) {
 export default function RisksPage() {
   const t = useTranslations("risks");
   const common = useTranslations("common");
+  const nav = useTranslations("nav");
+  const label = useEnumLabel();
   const [search, setSearch] = React.useState("");
   const deferredSearch = React.useDeferredValue(search);
   const [priority, setPriority] = React.useState("all");
@@ -184,17 +191,17 @@ export default function RisksPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Act · Risk register" title={t("title")} description={t("subtitle")}>
+      <PageHeader eyebrow={`${nav("act")} · ${nav("risks")}`} title={t("title")} description={t("subtitle")}>
         <Button variant="secondary" asChild>
           <Link href="/graph">
             <SlidersHorizontal />
-            Supply-chain graph
+            {nav("graph")}
           </Link>
         </Button>
         <Button asChild>
           <Link href="/approvals">
             <ShieldCheck />
-            Approvals
+            {nav("approvals")}
           </Link>
         </Button>
       </PageHeader>
@@ -210,7 +217,7 @@ export default function RisksPage() {
               : "border-border bg-white/[0.02] text-muted hover:border-accent/20 hover:text-slate-200",
           )}
         >
-          All risks
+          {t("allRisks")}
           <span className="font-mono text-[10px] opacity-70">{total}</span>
         </button>
         {priorityOrder.map((item) => {
@@ -239,7 +246,7 @@ export default function RisksPage() {
                         : "bg-slate-400",
                 )}
               />
-              {titleCase(item)}
+              {label("priority", item)}
               <span className="font-mono text-[10px] opacity-70">{count}</span>
             </button>
           );
@@ -262,47 +269,47 @@ export default function RisksPage() {
           </div>
           <Select value={priority} onValueChange={setPriority}>
             <SelectTrigger>
-              <SelectValue placeholder="Priority" />
+              <SelectValue placeholder={common("priority")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All priorities</SelectItem>
+              <SelectItem value="all">{t("allPriorities")}</SelectItem>
               {priorityOrder.map((item) => (
                 <SelectItem key={item} value={item}>
-                  {titleCase(item)}
+                  {label("priority", item)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Select value={status} onValueChange={setStatus}>
             <SelectTrigger>
-              <SelectValue placeholder="Status" />
+              <SelectValue placeholder={common("status")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="all">{t("allStatuses")}</SelectItem>
               {["open", "in_review", "mitigating", "closed"].map((item) => (
                 <SelectItem key={item} value={item}>
-                  {titleCase(item)}
+                  {label("status", item)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Select value={verification} onValueChange={setVerification}>
             <SelectTrigger>
-              <SelectValue placeholder="Verification" />
+              <SelectValue placeholder={t("verification")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All verification</SelectItem>
-              <SelectItem value="verified">Verified</SelectItem>
-              <SelectItem value="needs_review">Needs review</SelectItem>
-              <SelectItem value="insufficient_evidence">Insufficient</SelectItem>
+              <SelectItem value="all">{t("allVerification")}</SelectItem>
+              <SelectItem value="verified">{common("verified")}</SelectItem>
+              <SelectItem value="needs_review">{common("needsReview")}</SelectItem>
+              <SelectItem value="insufficient_evidence">{common("insufficient")}</SelectItem>
             </SelectContent>
           </Select>
           <Select value={supplier} onValueChange={setSupplier}>
             <SelectTrigger>
-              <SelectValue placeholder="Supplier" />
+              <SelectValue placeholder={common("supplier")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All suppliers</SelectItem>
+              <SelectItem value="all">{t("allSuppliers")}</SelectItem>
               {(suppliers.data ?? []).map((item) => (
                 <SelectItem key={item.id} value={item.id}>
                   {item.name}
@@ -313,13 +320,14 @@ export default function RisksPage() {
           <div className="flex gap-2">
             <Select value={sort} onValueChange={setSort}>
               <SelectTrigger className="min-w-[130px]">
-                <SelectValue placeholder="Sort" />
+                <SelectValue placeholder={t("sort")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="score">Risk score</SelectItem>
-                <SelectItem value="created_at">Newest</SelectItem>
-                <SelectItem value="updated_at">Recently updated</SelectItem>
-                <SelectItem value="priority">Priority</SelectItem>
+                {["score", "created_at", "updated_at", "priority"].map((item) => (
+                  <SelectItem key={item} value={item}>
+                    {label("sort", item)}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <Button
@@ -327,7 +335,7 @@ export default function RisksPage() {
               size="icon"
               onClick={reset}
               disabled={activeFilterCount === 0}
-              title="Clear filters"
+              title={common("clearFilters")}
             >
               <FilterX />
             </Button>
@@ -336,10 +344,10 @@ export default function RisksPage() {
         {activeFilterCount > 0 ? (
           <div className="mt-2 flex items-center gap-2 border-t border-border-soft pt-2 text-[10px] text-muted-2">
             <span className="rounded border border-border bg-white/[0.02] px-1.5 py-0.5">
-              {activeFilterCount} active filter{activeFilterCount > 1 ? "s" : ""}
+              {common("activeFilters", { count: activeFilterCount })}
             </span>
             <button type="button" onClick={reset} className="text-accent hover:text-teal-200">
-              Reset all
+              {common("resetAll")}
             </button>
           </div>
         ) : null}
@@ -352,13 +360,13 @@ export default function RisksPage() {
       ) : risks.data && risks.data.items.length === 0 ? (
         <EmptyState
           icon={FileSearch}
-          title="No risks match these filters"
-          description="Try clearing the filters or running the agent pipeline to ingest new evidence."
+          title={t("emptyTitle")}
+          description={t("emptyBody")}
           action={
             activeFilterCount > 0 ? (
               <Button variant="secondary" size="sm" onClick={reset}>
                 <FilterX />
-                Clear filters
+                {common("clearFilters")}
               </Button>
             ) : undefined
           }
@@ -369,24 +377,24 @@ export default function RisksPage() {
             <div className="flex items-center justify-between border-b border-border-soft px-4 py-3">
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-2">
-                  Risk register
+                  {t("title")}
                 </span>
                 <span className="rounded border border-border bg-white/[0.02] px-1.5 py-0.5 font-mono text-[9px] text-muted-2">
-                  {risks.data?.items.length ?? 0} of {total}
+                  {common("ofTotal", { shown: risks.data?.items.length ?? 0, total })}
                 </span>
               </div>
-              <span className="text-[10px] text-muted-2">Sorted by {titleCase(sort)}</span>
+              <span className="text-[10px] text-muted-2">{t("sortedBy", { sort: label("sort", sort) })}</span>
             </div>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Risk</TableHead>
-                  <TableHead className="hidden xl:table-cell">Supplier</TableHead>
-                  <TableHead>Score</TableHead>
-                  <TableHead>Priority</TableHead>
-                  <TableHead className="hidden lg:table-cell">Verification</TableHead>
-                  <TableHead className="hidden md:table-cell">Status</TableHead>
-                  <TableHead className="hidden sm:table-cell">Links</TableHead>
+                  <TableHead>{t("risk")}</TableHead>
+                  <TableHead className="hidden xl:table-cell">{common("supplier")}</TableHead>
+                  <TableHead>{t("score")}</TableHead>
+                  <TableHead>{common("priority")}</TableHead>
+                  <TableHead className="hidden lg:table-cell">{t("verification")}</TableHead>
+                  <TableHead className="hidden md:table-cell">{common("status")}</TableHead>
+                  <TableHead className="hidden sm:table-cell">{t("links")}</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -407,10 +415,10 @@ export default function RisksPage() {
 
       <div className="flex flex-wrap items-center gap-3 text-[10px] text-muted-2">
         <span className="flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-emerald-400" /> Verified evidence
+          <span className="size-1.5 rounded-full bg-emerald-400" /> {t("legendVerified")}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-amber-400" /> Needs human review
+          <span className="size-1.5 rounded-full bg-amber-400" /> {t("legendNeedsReview")}
         </span>
         <span className="ml-auto">{common("notLegalAdvice")}</span>
       </div>

@@ -8,10 +8,12 @@ import {
   ShieldQuestion,
   XCircle,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Badge, type BadgeProps } from "@/components/ui/badge";
-import { cn, titleCase } from "@/lib/utils";
+import { useEnumLabel } from "@/lib/labels";
+import { cn } from "@/lib/utils";
 
 const priorityStyles: Record<
   string,
@@ -52,11 +54,12 @@ export function PriorityBadge({
   showDot?: boolean;
   className?: string;
 }) {
+  const label = useEnumLabel();
   const style = priorityStyles[priority] ?? priorityStyles.low;
   return (
     <Badge variant={style.variant} className={className}>
       {showDot ? <span className={cn("size-1.5 rounded-full", style.dot)} /> : null}
-      {titleCase(priority)}
+      {label("priority", priority)}
     </Badge>
   );
 }
@@ -72,11 +75,12 @@ export function VerificationBadge({
   status: string;
   className?: string;
 }) {
+  const t = useTranslations("common");
   if (status === "verified") {
     return (
       <Badge variant="success" className={className}>
         <ShieldCheck className="size-2.5" />
-        Verified
+        {t("verified")}
       </Badge>
     );
   }
@@ -84,14 +88,14 @@ export function VerificationBadge({
     return (
       <Badge variant="warning" className={className}>
         <ShieldQuestion className="size-2.5" />
-        Needs review
+        {t("needsReview")}
       </Badge>
     );
   }
   return (
     <Badge variant="muted" className={className}>
       <CircleDashed className="size-2.5" />
-      Insufficient
+      {t("insufficient")}
     </Badge>
   );
 }
@@ -127,9 +131,10 @@ const statusVariants: Record<string, BadgeProps["variant"]> = {
 };
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
+  const label = useEnumLabel();
   return (
     <Badge variant={statusVariants[status] ?? "secondary"} className={className}>
-      {titleCase(status)}
+      {label("status", status)}
     </Badge>
   );
 }
@@ -139,16 +144,18 @@ export function SeverityBadge({ severity, className }: { severity: string; class
 }
 
 export function RoleBadge({ role, className }: { role: string; className?: string }) {
+  const label = useEnumLabel();
   const variant: BadgeProps["variant"] =
     role === "admin" ? "purple" : role === "analyst" ? "info" : role === "approver" ? "success" : "muted";
   return (
     <Badge variant={variant} className={className}>
-      {titleCase(role)}
+      {label("role", role)}
     </Badge>
   );
 }
 
 export function SignalTypeBadge({ type, className }: { type: string; className?: string }) {
+  const label = useEnumLabel();
   const variant: BadgeProps["variant"] =
     type === "regulatory"
       ? "info"
@@ -161,13 +168,14 @@ export function SignalTypeBadge({ type, className }: { type: string; className?:
             : "secondary";
   return (
     <Badge variant={variant} className={className}>
-      {titleCase(type)}
+      {label("category", type)}
     </Badge>
   );
 }
 
 export function JurisdictionBadge({ jurisdiction, className }: { jurisdiction: string; className?: string }) {
-  const label = jurisdiction === "GLOBAL" ? "Global" : jurisdiction;
+  const t = useTranslations("common");
+  const label = jurisdiction === "GLOBAL" ? t("global") : jurisdiction;
   return (
     <span
       className={cn(
