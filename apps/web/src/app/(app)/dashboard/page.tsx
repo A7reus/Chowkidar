@@ -14,13 +14,16 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/common/page-header";
-import { ErrorState, PageSkeleton } from "@/components/common/states";
+import { ErrorState, InlineLoading, PageSkeleton } from "@/components/common/states";
 import { StatCard } from "@/components/common/stat-card";
+import { ExposureTreemap } from "@/components/dashboard/exposure-treemap";
 import { LatestSignals } from "@/components/dashboard/latest-signals";
 import { PipelinePanel } from "@/components/dashboard/pipeline-panel";
 import { PriorityQueue } from "@/components/dashboard/priority-queue";
 import { SourceHealthPanel } from "@/components/dashboard/source-health";
+import { RiskHeatmap } from "@/components/dashboard/risk-heatmap";
 import { RiskTrendChart } from "@/components/dashboard/trend-chart";
+import { WarehouseInsightsCard } from "@/components/dashboard/warehouse-insights";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -35,6 +38,7 @@ import {
   useMeta,
   usePipelineRuns,
   useRunPipeline,
+  useWarehouseInsights,
 } from "@/lib/api/hooks";
 import { useAuthStore, usePermissions } from "@/lib/auth/store";
 import { formatDate, formatPercent } from "@/lib/utils";
@@ -48,6 +52,7 @@ export default function DashboardPage() {
   const meta = useMeta();
   const runs = usePipelineRuns(canAnalyze);
   const runPipeline = useRunPipeline();
+  const insights = useWarehouseInsights();
 
   if (dashboard.isLoading) return <PageSkeleton />;
   if (dashboard.isError) {
@@ -209,6 +214,26 @@ export default function DashboardPage() {
           <PriorityQueue risks={summary.top_risks} />
         </div>
       </div>
+
+      {insights.data ? (
+        <>
+          <div className="grid gap-4 xl:grid-cols-12">
+            <div className="xl:col-span-5">
+              <RiskHeatmap cells={insights.data.heatmap} />
+            </div>
+            <div className="xl:col-span-7">
+              <WarehouseInsightsCard insights={insights.data} />
+            </div>
+          </div>
+          <ExposureTreemap shares={insights.data.concentration.shares} />
+        </>
+      ) : insights.isError ? (
+        <ErrorState error={insights.error} onRetry={() => void insights.refetch()} />
+      ) : (
+        <div className="panel p-5">
+          <InlineLoading />
+        </div>
+      )}
 
       <div className="grid gap-4 xl:grid-cols-12">
         <div className="xl:col-span-5">

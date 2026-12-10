@@ -47,6 +47,13 @@ export type GraphRAGSearchResult = Schema["GraphRAGSearchResult"];
 export type GraphRAGEntity = Schema["GraphRAGEntity"];
 export type GraphRAGNode = Schema["GraphRAGNode"];
 export type Health = Schema["HealthOut"];
+export type WarehouseInsights = Schema["WarehouseInsightsOut"];
+export type SignalAnomaly = Schema["SignalAnomalyOut"];
+export type SourceVolume = Schema["SourceVolumeOut"];
+export type ScoreDistribution = Schema["ScoreDistributionOut"];
+export type Concentration = Schema["ConcentrationOut"];
+export type ConcentrationShare = Schema["ConcentrationShareOut"];
+export type HeatmapCell = Schema["HeatmapCellOut"];
 
 export type RiskPriority = "critical" | "high" | "medium" | "low";
 export type RiskStatus = "open" | "in_review" | "mitigating" | "closed";
@@ -94,6 +101,8 @@ export interface RiskFilters {
   verification_status?: string;
   supplier_id?: string;
   category?: string;
+  severity?: string;
+  likelihood?: string;
   q?: string;
   sort?: string;
   limit?: number;

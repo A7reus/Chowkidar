@@ -59,6 +59,8 @@ async def list_risks(
     verification_status: str | None = None,
     supplier_id: uuid.UUID | None = None,
     category: str | None = None,
+    severity: str | None = None,
+    likelihood: str | None = None,
     query: str | None = None,
     sort: str = "score",
     limit: int = 50,
@@ -75,6 +77,10 @@ async def list_risks(
         conditions.append(Risk.supplier_id == supplier_id)
     if category:
         conditions.append(Risk.category == category)
+    if severity:
+        conditions.append(Risk.severity == severity)
+    if likelihood:
+        conditions.append(Risk.likelihood == likelihood)
     if query:
         pattern = f"%{query.strip()}%"
         conditions.append(
