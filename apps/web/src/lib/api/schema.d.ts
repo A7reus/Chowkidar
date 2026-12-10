@@ -225,6 +225,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sources/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Document
+         * @description Turn an uploaded document into a signal with evidence chunks.
+         *
+         *     The same bytes (by SHA-256) never create a second signal. With
+         *     ``run_pipeline=true`` the agent pipeline runs for this one signal; a
+         *     pipeline failure is reported but does not undo the upload.
+         */
+        post: operations["upload_document_api_v1_sources_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/signals": {
         parameters: {
             query?: never;
@@ -293,6 +317,46 @@ export interface paths {
         get: operations["suppliers_api_v1_suppliers_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Import Template */
+        get: operations["import_template_api_v1_suppliers_import_template_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Suppliers
+         * @description Create or update suppliers from a CSV/XLSX registry; returns a per-row report.
+         *
+         *     Rows are matched to existing suppliers by case-insensitive name plus
+         *     country. ``dry_run=true`` validates and reports without writing.
+         */
+        post: operations["import_suppliers_api_v1_suppliers_import_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1051,6 +1115,49 @@ export interface components {
              * @enum {string}
              */
             role: "admin" | "analyst" | "approver" | "viewer";
+        };
+        /** DocumentUploadResponse */
+        DocumentUploadResponse: {
+            /** Duplicate */
+            duplicate: boolean;
+            /**
+             * Signal Id
+             * Format: uuid
+             */
+            signal_id: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Title */
+            title: string;
+            /** Filename */
+            filename: string;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Content Type */
+            content_type: string;
+            /** Parser */
+            parser: string;
+            /** Pages */
+            pages?: number | null;
+            /** Chars */
+            chars: number;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+            /** Chunks */
+            chunks: number;
+            /** Message */
+            message: string;
+            pipeline?: components["schemas"]["PipelineRunResponse"] | null;
+            /** Pipeline Error */
+            pipeline_error?: string | null;
         };
         /** EvalCaseResult */
         EvalCaseResult: {
@@ -1925,6 +2032,55 @@ export interface components {
              */
             connector: string;
         };
+        /** SupplierImportReport */
+        SupplierImportReport: {
+            /** Dry Run */
+            dry_run: boolean;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "csv" | "xlsx";
+            /** Filename */
+            filename: string;
+            /** Sha256 */
+            sha256: string;
+            /** Total Rows */
+            total_rows: number;
+            /** Created */
+            created: number;
+            /** Updated */
+            updated: number;
+            /** Unchanged */
+            unchanged: number;
+            /** Rejected */
+            rejected: number;
+            /** Rows */
+            rows: components["schemas"]["SupplierImportRow"][];
+        };
+        /** SupplierImportRow */
+        SupplierImportRow: {
+            /** Row */
+            row: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "created" | "updated" | "unchanged" | "rejected";
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Country */
+            country?: string | null;
+            /** Supplier Id */
+            supplier_id?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Changed Fields */
+            changed_fields?: string[];
+        };
         /** SupplierOut */
         SupplierOut: {
             /**
@@ -2486,6 +2642,57 @@ export interface operations {
             };
         };
     };
+    upload_document_api_v1_sources_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Demo-Role"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description PDF, TXT, Markdown or HTML
+                     */
+                    file: string;
+                    title?: string;
+                    /** @default GLOBAL */
+                    jurisdiction?: string;
+                    /** @default false */
+                    run_pipeline?: boolean;
+                    /**
+                     * @default mock
+                     * @enum {string}
+                     */
+                    pipeline_mode?: "mock" | "live";
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentUploadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     signals_api_v1_signals_get: {
         parameters: {
             query?: {
@@ -2610,6 +2817,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_template_api_v1_suppliers_import_template_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Demo-Role"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_suppliers_api_v1_suppliers_import_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Demo-Role"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description CSV or XLSX
+                     */
+                    file: string;
+                    /** @default false */
+                    dry_run?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierImportReport"];
                 };
             };
             /** @description Validation Error */
