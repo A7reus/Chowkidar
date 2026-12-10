@@ -678,3 +678,97 @@ class WebhookTestResponse(BaseModel):
     enabled: bool
     delivery_id: str | None = None
     results: list[WebhookDeliveryOut]
+
+
+class SignalAnomalyOut(BaseModel):
+    source: str
+    stream_key: str
+    day: date
+    direction: Literal["spike", "drop"]
+    method: Literal["zscore", "poisson"]
+    observed: int
+    expected: float
+    baseline_days: int
+    baseline_stdev: float | None
+    z_score: float | None
+    p_value: float | None
+    threshold: float
+    explanation: str
+
+
+class SourceVolumeOut(BaseModel):
+    source: str
+    stream_key: str
+    status: Literal["ok", "anomaly", "inactive", "insufficient_history"]
+    days_observed: int
+    total_signals: int
+    latest_count: int
+    baseline_mean: float | None
+    anomaly_count: int
+
+
+class SignalVolumeOut(BaseModel):
+    as_of: date
+    lookback_days: int
+    baseline_window_days: int
+    sources: list[SourceVolumeOut]
+    anomalies: list[SignalAnomalyOut]
+
+
+class ScoreOutlierOut(BaseModel):
+    risk_id: str
+    title: str
+    score: float
+    side: Literal["high", "low"]
+
+
+class ScoreDistributionOut(BaseModel):
+    count: int
+    mean: float | None
+    median: float | None
+    stdev: float | None
+    minimum: float | None
+    maximum: float | None
+    p25: float | None
+    p75: float | None
+    p90: float | None
+    iqr: float | None
+    lower_fence: float | None
+    upper_fence: float | None
+    outliers: list[ScoreOutlierOut]
+
+
+class ConcentrationShareOut(BaseModel):
+    supplier_id: str
+    name: str
+    tier: int | None
+    open_risks: int
+    total_score: float
+    share: float
+
+
+class ConcentrationOut(BaseModel):
+    hhi: float
+    band: Literal["none", "unconcentrated", "moderate", "high"]
+    effective_suppliers: float | None
+    supplier_count: int
+    top_share: float | None
+    shares: list[ConcentrationShareOut]
+
+
+class HeatmapCellOut(BaseModel):
+    severity: str
+    likelihood: str
+    risk_count: int
+    open_count: int
+    max_score: float
+
+
+class WarehouseInsightsOut(BaseModel):
+    as_of: date
+    signal_volume: SignalVolumeOut
+    score_distribution: ScoreDistributionOut
+    concentration: ConcentrationOut
+    heatmap: list[HeatmapCellOut]
+    thresholds: dict[str, float]
+    synced_at: datetime | None

@@ -1,9 +1,10 @@
 # Chowkidar MCP servers
 
-Chowkidar exposes **two dedicated read-only** [FastMCP](https://gofastmcp.com/) servers. They let another agent inspect the risk register, evidence, pending approvals, and supply-chain graph without mutating state or bypassing human approval:
+Chowkidar exposes **three dedicated read-only** [FastMCP](https://gofastmcp.com/) servers, all built by the team. They let another agent inspect the risk register, evidence, pending approvals, the supply-chain graph, and warehouse statistics without mutating state or bypassing human approval:
 
 1. **`chowkidar-risk`** (`apps/api/app/mcp/server.py`, port 8765) — Operational risk posture, risk register, approval queue, and supply chain network graph.
 2. **`chowkidar-evidence`** (`apps/api/app/mcp/evidence_server.py`, port 8766) — Hybrid evidence search, multi-hop Graph RAG traversal, verbatim citation verification, and regulatory stream health.
+3. **`chowkidar-warehouse`** (`apps/api/app/mcp/warehouse_server.py`, port 8767) — DuckDB warehouse status, the OLAP views (risk distribution, supplier exposure, audit hash-chain integrity), signal-volume anomalies, and risk-score statistics. See [WAREHOUSE.md](WAREHOUSE.md).
 
 **Transports:** stdio (default) and Streamable HTTP (`--transport http`, SSE also available)
 
@@ -171,7 +172,42 @@ tunnel as a live demo URL.
 | `get_regulatory_source` | `stream_key` | Monitored streams that match |
 | `list_active_obligations` | `limit?` | Obligation nodes from the graph |
 
-### Prompt
+### 3. `chowkidar-warehouse` Tools (`app.mcp.warehouse_server`, port 8767)
+
+Every tool is a GET against the REST API (`/api/v1/warehouse/summary`, `/views/{view}`, `/insights`). It cannot run ad-hoc SQL, export files, or force a snapshot refresh.
+
+| Tool | Arguments | Returns |
+|---|---|---|
+| `warehouse_status` | — | DuckDB version, tables, row counts, last snapshot time |
+| `risk_distribution` | `limit?` | Risk count, average/max score, share and rank per jurisdiction x supplier tier |
+| `supplier_exposure` | `limit?` | Open risks, total/max score and signal count per supplier, ranked |
+| `audit_integrity` | `limit?` | Audit events per actor and broken hash-chain links (plus a total) |
+| `signal_anomalies` | `as_of?` (YYYY-MM-DD) | Per-source daily signal-volume anomalies with the statistic, threshold and a plain-language explanation; an empty list is a valid answer |
+| `risk_score_statistics` | — | Score mean/median/p90/IQR outliers, supplier HHI concentration, severity x likelihood matrix |
+
+Prompt: `anomaly_briefing_prompt(as_of?)`. Resource: `chowkidar://warehouse-methods` (the tests and thresholds, generated from the same constants the code uses).
+
+```bash
+make mcp-warehouse                                   # stdio
+CHOWKIDAR_MCP_HTTP_TOKEN=... make mcp-warehouse-http # Streamable HTTP on :8767/mcp
+```
+
+**Verified with the official MCP Inspector CLI (2026-12-10, stdio, local seeded API).** The Inspector spawns stdio servers with a minimal environment, so pass the API URL with `-e`:
+
+```bash
+cd apps/api
+npx -y @modelcontextprotocol/inspector --cli -e CHOWKIDAR_API_URL=http://127.0.0.1:8000 \
+  uv run --project . python -m app.mcp.warehouse_server --method tools/list
+# -> 6 tools: warehouse_status, risk_distribution, supplier_exposure,
+#    audit_integrity, signal_anomalies, risk_score_statistics
+npx -y @modelcontextprotocol/inspector --cli -e CHOWKIDAR_API_URL=http://127.0.0.1:8000 \
+  uv run --project . python -m app.mcp.warehouse_server --method tools/call --tool-name signal_anomalies
+# -> {"as_of": "...", "anomalies": [], "sources": [...5 sources...], "thresholds": {...}}
+```
+
+With the seeded demo data the honest result is **no anomalies**: the fixture signals are sparse and older than most of the 90-day window. The detector itself is tested against synthetic series with known spikes and drops (`tests/test_insights.py`).
+
+### Prompts
 
 `risk_review_prompt(risk_id)` builds a conservative review prompt that tells the model to:
 
@@ -260,7 +296,7 @@ asyncio.run(main())
 PY
 ```
 
-A full MCP client test (list tools, call tools, read resource) is part of the manual QA checklist; the server itself is covered by API contract tests and startup smoke tests.
+A full MCP client test (list tools, call tools, read resource) is part of the manual QA checklist; the server itself is covered by API contract tests and startup smoke tests. `chowkidar-warehouse` was additionally exercised end to end with the MCP Inspector CLI (see above) and is covered by `tests/test_mcp_warehouse.py`.
 
 ---
 

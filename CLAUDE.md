@@ -62,5 +62,5 @@ After changing API response shapes, regenerate web types with `make api-types`.
 ## MCP
 
 `.mcp.json` registers the team's read-only servers (`chowkidar-risk`,
-`chowkidar-evidence`) and the official Fetch server for MCP hosts such as
+`chowkidar-evidence`, `chowkidar-warehouse`) and the official Fetch server for MCP hosts such as
 Claude Code. See `docs/MCP.md`.

@@ -37,6 +37,7 @@ import type {
   Supplier,
   WebhookStatus,
   WebhookTestResponse,
+  WarehouseInsights,
   WorkspaceMeta,
 } from "@/lib/api/types";
 import { downloadBlob } from "@/lib/utils";
@@ -74,6 +75,7 @@ export const queryKeys = {
   graphSearch: (q: string) => ["search", "graph", q] as const,
   pipelineRuns: ["pipeline", "runs"] as const,
   webhookStatus: ["webhooks", "status"] as const,
+  warehouseInsights: ["warehouse", "insights"] as const,
 };
 
 export function useAuthConfig() {
@@ -200,6 +202,8 @@ export function useRisks(filters: RiskFilters) {
           verification_status: filters.verification_status,
           supplier_id: filters.supplier_id,
           category: filters.category,
+          severity: filters.severity,
+          likelihood: filters.likelihood,
           q: filters.q,
           sort: filters.sort ?? "score",
           limit: filters.limit ?? 50,
@@ -516,5 +520,13 @@ export function useSendTestWebhook() {
       void client.invalidateQueries({ queryKey: queryKeys.auditVerify });
       void client.invalidateQueries({ queryKey: ["audit"] });
     },
+  });
+}
+
+export function useWarehouseInsights() {
+  return useQuery({
+    queryKey: queryKeys.warehouseInsights,
+    queryFn: () => apiFetch<WarehouseInsights>("/api/v1/warehouse/insights"),
+    ...queryOptions,
   });
 }

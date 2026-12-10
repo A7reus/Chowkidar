@@ -730,6 +730,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/warehouse/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Insights
+         * @description Signal-volume anomalies, risk-score statistics, supplier concentration and the
+         *     severity x likelihood matrix, computed over the DuckDB snapshot.
+         */
+        get: operations["insights_api_v1_warehouse_insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/warehouse/views/{view}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preset View
+         * @description Read-only GET form of a preset view (same result as ``POST /query``).
+         */
+        get: operations["preset_view_api_v1_warehouse_views__view__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/warehouse/export": {
         parameters: {
             query?: never;
@@ -1107,6 +1148,39 @@ export interface components {
             /** Demo Users */
             demo_users?: components["schemas"]["UserOut"][];
         };
+        /** ConcentrationOut */
+        ConcentrationOut: {
+            /** Hhi */
+            hhi: number;
+            /**
+             * Band
+             * @enum {string}
+             */
+            band: "none" | "unconcentrated" | "moderate" | "high";
+            /** Effective Suppliers */
+            effective_suppliers: number | null;
+            /** Supplier Count */
+            supplier_count: number;
+            /** Top Share */
+            top_share: number | null;
+            /** Shares */
+            shares: components["schemas"]["ConcentrationShareOut"][];
+        };
+        /** ConcentrationShareOut */
+        ConcentrationShareOut: {
+            /** Supplier Id */
+            supplier_id: string;
+            /** Name */
+            name: string;
+            /** Tier */
+            tier: number | null;
+            /** Open Risks */
+            open_risks: number;
+            /** Total Score */
+            total_score: number;
+            /** Share */
+            share: number;
+        };
         /** DashboardSummary */
         DashboardSummary: {
             /** Company Name */
@@ -1448,6 +1522,19 @@ export interface components {
              */
             timestamp: string;
         };
+        /** HeatmapCellOut */
+        HeatmapCellOut: {
+            /** Severity */
+            severity: string;
+            /** Likelihood */
+            likelihood: string;
+            /** Risk Count */
+            risk_count: number;
+            /** Open Count */
+            open_count: number;
+            /** Max Score */
+            max_score: number;
+        };
         /** InternalPipelineRunRequest */
         InternalPipelineRunRequest: {
             /**
@@ -1785,6 +1872,49 @@ export interface components {
              */
             status: "open" | "in_review" | "mitigating" | "closed";
         };
+        /** ScoreDistributionOut */
+        ScoreDistributionOut: {
+            /** Count */
+            count: number;
+            /** Mean */
+            mean: number | null;
+            /** Median */
+            median: number | null;
+            /** Stdev */
+            stdev: number | null;
+            /** Minimum */
+            minimum: number | null;
+            /** Maximum */
+            maximum: number | null;
+            /** P25 */
+            p25: number | null;
+            /** P75 */
+            p75: number | null;
+            /** P90 */
+            p90: number | null;
+            /** Iqr */
+            iqr: number | null;
+            /** Lower Fence */
+            lower_fence: number | null;
+            /** Upper Fence */
+            upper_fence: number | null;
+            /** Outliers */
+            outliers: components["schemas"]["ScoreOutlierOut"][];
+        };
+        /** ScoreOutlierOut */
+        ScoreOutlierOut: {
+            /** Risk Id */
+            risk_id: string;
+            /** Title */
+            title: string;
+            /** Score */
+            score: number;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "high" | "low";
+        };
         /** SearchResponse */
         SearchResponse: {
             /** Query */
@@ -1815,6 +1945,44 @@ export interface components {
             signal_id?: string | null;
             /** Document Id */
             document_id?: string | null;
+        };
+        /** SignalAnomalyOut */
+        SignalAnomalyOut: {
+            /** Source */
+            source: string;
+            /** Stream Key */
+            stream_key: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "spike" | "drop";
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "zscore" | "poisson";
+            /** Observed */
+            observed: number;
+            /** Expected */
+            expected: number;
+            /** Baseline Days */
+            baseline_days: number;
+            /** Baseline Stdev */
+            baseline_stdev: number | null;
+            /** Z Score */
+            z_score: number | null;
+            /** P Value */
+            p_value: number | null;
+            /** Threshold */
+            threshold: number;
+            /** Explanation */
+            explanation: string;
         };
         /** SignalDetail */
         SignalDetail: {
@@ -1964,6 +2132,22 @@ export interface components {
             /** Supplier Name */
             supplier_name?: string | null;
         };
+        /** SignalVolumeOut */
+        SignalVolumeOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Lookback Days */
+            lookback_days: number;
+            /** Baseline Window Days */
+            baseline_window_days: number;
+            /** Sources */
+            sources: components["schemas"]["SourceVolumeOut"][];
+            /** Anomalies */
+            anomalies: components["schemas"]["SignalAnomalyOut"][];
+        };
         /** SourceHealth */
         SourceHealth: {
             /**
@@ -2046,6 +2230,28 @@ export interface components {
              * @default fixture
              */
             connector: string;
+        };
+        /** SourceVolumeOut */
+        SourceVolumeOut: {
+            /** Source */
+            source: string;
+            /** Stream Key */
+            stream_key: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "anomaly" | "inactive" | "insufficient_history";
+            /** Days Observed */
+            days_observed: number;
+            /** Total Signals */
+            total_signals: number;
+            /** Latest Count */
+            latest_count: number;
+            /** Baseline Mean */
+            baseline_mean: number | null;
+            /** Anomaly Count */
+            anomaly_count: number;
         };
         /** SupplierOut */
         SupplierOut: {
@@ -2189,6 +2395,25 @@ export interface components {
             exported_at: string;
             /** Download Url */
             download_url: string;
+        };
+        /** WarehouseInsightsOut */
+        WarehouseInsightsOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            signal_volume: components["schemas"]["SignalVolumeOut"];
+            score_distribution: components["schemas"]["ScoreDistributionOut"];
+            concentration: components["schemas"]["ConcentrationOut"];
+            /** Heatmap */
+            heatmap: components["schemas"]["HeatmapCellOut"][];
+            /** Thresholds */
+            thresholds: {
+                [key: string]: number;
+            };
+            /** Synced At */
+            synced_at: string | null;
         };
         /** WarehouseQueryIn */
         WarehouseQueryIn: {
@@ -2796,6 +3021,8 @@ export interface operations {
                 verification_status?: string | null;
                 supplier_id?: string | null;
                 category?: string | null;
+                severity?: string | null;
+                likelihood?: string | null;
                 q?: string | null;
                 sort?: string;
                 limit?: number;
@@ -3690,6 +3917,73 @@ export interface operations {
                 "application/json": components["schemas"]["WarehouseQueryIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseQueryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insights_api_v1_warehouse_insights_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+                refresh?: boolean;
+            };
+            header?: {
+                "X-Demo-Role"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseInsightsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preset_view_api_v1_warehouse_views__view__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Demo-Role"?: string | null;
+            };
+            path: {
+                view: "risk_distribution" | "audit_integrity" | "supplier_exposure";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
