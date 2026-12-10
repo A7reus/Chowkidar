@@ -433,6 +433,20 @@
     "sessionNote": "Material actions remain human-gated. Every pipeline run, approval, and report is written to the append-only audit trail.",
     "readOnlyNote": "This account has read-only access to the workspace.",
     "pilotNote": "This workspace uses synthetic pilot data. It is not a production customer deployment.",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "webhooks": "Outbound webhooks",
+    "webhooksNote": "High and critical risks, approval decisions and completed pipeline runs are posted to the configured URLs (WEBHOOK_URLS), signed with HMAC-SHA256. Slack and Teams incoming webhooks can read the text field directly.",
+    "webhooksStatus": "Status",
+    "webhooksEnabled": "Enabled",
+    "webhooksDisabled": "Off (WEBHOOK_URLS is not set)",
+    "webhooksTargets": "Targets",
+    "webhooksSigned": "Signature",
+    "webhooksSignedYes": "HMAC-SHA256",
+    "webhooksSignedNo": "Unsigned (WEBHOOK_SECRET is not set)",
+    "webhooksSendTest": "Send test webhook",
+    "webhooksSending": "Sending…",
+    "webhooksTestError": "The test webhook could not be sent.",
+    "webhooksDelivered": "Delivered (HTTP {status})",
+    "webhooksNotDelivered": "Not delivered: {reason}"
   }
 }

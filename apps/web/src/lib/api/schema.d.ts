@@ -764,6 +764,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/webhooks/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Webhook Status */
+        get: operations["webhook_status_api_v1_webhooks_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Test Webhook
+         * @description Send one ``webhook.test`` event to every target and report each outcome.
+         *
+         *     Unlike event deliveries this waits for the result so the admin sees it, and
+         *     it makes a single attempt per target to keep the request short.
+         */
+        post: operations["send_test_webhook_api_v1_webhooks_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/internal/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Internal Sources */
+        get: operations["internal_sources_api_v1_internal_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/internal/sources/{slug}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Internal Sync */
+        post: operations["internal_sync_api_v1_internal_sources__slug__sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/internal/pipeline/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Internal Pipeline Run */
+        post: operations["internal_pipeline_run_api_v1_internal_pipeline_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/": {
         parameters: {
             query?: never;
@@ -1356,6 +1447,37 @@ export interface components {
              * Format: date-time
              */
             timestamp: string;
+        };
+        /** InternalPipelineRunRequest */
+        InternalPipelineRunRequest: {
+            /**
+             * Mode
+             * @default mock
+             * @enum {string}
+             */
+            mode: "mock" | "live";
+            /** Source Slugs */
+            source_slugs?: string[] | null;
+        };
+        /**
+         * InternalSourceOut
+         * @description A source as automation sees it: addressed by its stable slug (stream_key).
+         */
+        InternalSourceOut: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Connector */
+            connector: string;
+            /** Live Capable */
+            live_capable: boolean;
+            /** Status */
+            status: string;
+            /** Last Sync Mode */
+            last_sync_mode?: string | null;
+            /** Last Synced At */
+            last_synced_at?: string | null;
         };
         /** LineageNode */
         LineageNode: {
@@ -2131,6 +2253,49 @@ export interface components {
             name: string;
             /** Row Count */
             row_count: number;
+        };
+        /** WebhookDeliveryOut */
+        WebhookDeliveryOut: {
+            /** Target */
+            target: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "delivered" | "failed" | "refused";
+            /** Ok */
+            ok: boolean;
+            /** Attempts */
+            attempts: number;
+            /** Status Code */
+            status_code?: number | null;
+            /** Error */
+            error?: string | null;
+        };
+        /** WebhookStatusOut */
+        WebhookStatusOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Signed */
+            signed: boolean;
+            /** Targets */
+            targets: components["schemas"]["WebhookTargetOut"][];
+            /** Events */
+            events: string[];
+        };
+        /** WebhookTargetOut */
+        WebhookTargetOut: {
+            /** Target */
+            target: string;
+        };
+        /** WebhookTestResponse */
+        WebhookTestResponse: {
+            /** Enabled */
+            enabled: boolean;
+            /** Delivery Id */
+            delivery_id?: string | null;
+            /** Results */
+            results: components["schemas"]["WebhookDeliveryOut"][];
         };
     };
     responses: never;
@@ -3601,6 +3766,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    webhook_status_api_v1_webhooks_status_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Demo-Role"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_test_webhook_api_v1_webhooks_test_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Demo-Role"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookTestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    internal_sources_api_v1_internal_sources_get: {
+        parameters: {
+            query?: {
+                live_only?: boolean;
+            };
+            header?: {
+                "X-Internal-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalSourceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    internal_sync_api_v1_internal_sources__slug__sync_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Internal-Key"?: string | null;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceSyncResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    internal_pipeline_run_api_v1_internal_pipeline_run_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Internal-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InternalPipelineRunRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineRunResponse"];
                 };
             };
             /** @description Validation Error */
