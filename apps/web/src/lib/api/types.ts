@@ -59,6 +59,8 @@ export type ScoreDistribution = Schema["ScoreDistributionOut"];
 export type Concentration = Schema["ConcentrationOut"];
 export type ConcentrationShare = Schema["ConcentrationShareOut"];
 export type HeatmapCell = Schema["HeatmapCellOut"];
+export type PublicStatus = Schema["PublicStatus"];
+export type PipelineRunStarted = Schema["PipelineRunStarted"];
 
 export type RiskPriority = "critical" | "high" | "medium" | "low";
 export type RiskStatus = "open" | "in_review" | "mitigating" | "closed";

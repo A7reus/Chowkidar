@@ -702,6 +702,54 @@ export interface paths {
         /** Runs */
         get: operations["runs_api_v1_pipeline_runs_get"];
         put?: never;
+        /**
+         * Start Run
+         * @description Start a run in the background and return its id at once.
+         *
+         *     Follow progress at ``events_url`` (Server-Sent Events) or poll
+         *     ``GET /pipeline/runs/{run_id}``.
+         */
+        post: operations["start_run_api_v1_pipeline_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pipeline/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Run */
+        get: operations["get_run_api_v1_pipeline_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pipeline/runs/{run_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Events
+         * @description Stream one run's node transitions as ``text/event-stream``.
+         *
+         *     Events are replayed from the start (or after ``Last-Event-ID`` / ``after``)
+         *     so a late subscriber sees the whole run. Same role check as running the
+         *     pipeline. Events live in this API process only; see docs/API.md.
+         */
+        get: operations["run_events_api_v1_pipeline_runs__run_id__events_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -737,6 +785,29 @@ export interface paths {
         put?: never;
         /** Run */
         post: operations["run_api_v1_evals_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Status
+         * @description Read-only system status for the public /docs page. No login.
+         *
+         *     Aggregates only (counts, modes, eval metrics, audit-chain validity, sync
+         *     times). Cached in-process and rate-limited per client.
+         */
+        get: operations["public_status_api_v1_public_status_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1787,6 +1858,182 @@ export interface components {
             created_risk_ids: string[];
             /** Errors */
             errors: string[];
+        };
+        /** PipelineRunStarted */
+        PipelineRunStarted: {
+            run: components["schemas"]["AgentRunOut"];
+            /** Events Url */
+            events_url: string;
+        };
+        /** PublicAudit */
+        PublicAudit: {
+            /** Valid */
+            valid: boolean;
+            /** Events */
+            events: number;
+            /** Head Prefix */
+            head_prefix?: string | null;
+            /** Last Event At */
+            last_event_at?: string | null;
+        };
+        /** PublicCounts */
+        PublicCounts: {
+            /** Sources */
+            sources: number;
+            /** Signals */
+            signals: number;
+            /** Signals Set Aside */
+            signals_set_aside: number;
+            /** Evidence Chunks */
+            evidence_chunks: number;
+            /** Obligations */
+            obligations: number;
+            /** Risks */
+            risks: number;
+            /** Open Risks */
+            open_risks: number;
+            /** Risks By Priority */
+            risks_by_priority: {
+                [key: string]: number;
+            };
+            /** Verified Risks */
+            verified_risks: number;
+            /** Remediation Actions */
+            remediation_actions: number;
+            /** Approvals Pending */
+            approvals_pending: number;
+            /** Approvals Decided */
+            approvals_decided: number;
+            /** Reports */
+            reports: number;
+            /** Agent Runs */
+            agent_runs: number;
+        };
+        /** PublicEval */
+        PublicEval: {
+            /** Name */
+            name: string;
+            /** Total Cases */
+            total_cases: number;
+            /** Passed Cases */
+            passed_cases: number;
+            /** Pass Rate */
+            pass_rate: number;
+            /** Extraction Accuracy */
+            extraction_accuracy: number;
+            /** Citation Coverage */
+            citation_coverage: number;
+            /** Verifier Pass Rate */
+            verifier_pass_rate: number;
+            /** No Legal Advice Rate */
+            no_legal_advice_rate: number;
+            /** Priority Agreement */
+            priority_agreement: number;
+            /** Generated At */
+            generated_at?: string | null;
+        };
+        /** PublicModes */
+        PublicModes: {
+            /** Auth Mode */
+            auth_mode: string;
+            /** Demo Mode */
+            demo_mode: boolean;
+            /** Llm Mode */
+            llm_mode: string;
+            /** Llm Live Ready */
+            llm_live_ready: boolean;
+            /** Llm Local Enabled */
+            llm_local_enabled: boolean;
+            /** Data Mode */
+            data_mode: string;
+            /** Embedding Mode */
+            embedding_mode: string;
+            /** Rag Contextual Mode */
+            rag_contextual_mode: string;
+            /** Storage Backend */
+            storage_backend: string;
+            /** Live Connectors */
+            live_connectors: string[];
+            /** Scheduler Enabled */
+            scheduler_enabled: boolean;
+            /** Scheduler Running */
+            scheduler_running: boolean;
+            /** Scheduler Next Run At */
+            scheduler_next_run_at?: string | null;
+        };
+        /** PublicPipelineRun */
+        PublicPipelineRun: {
+            /** Status */
+            status: string;
+            /** Mode */
+            mode?: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Counts */
+            counts?: {
+                [key: string]: number;
+            };
+        };
+        /** PublicSourceSync */
+        PublicSourceSync: {
+            /** Stream Key */
+            stream_key: string;
+            /** Name */
+            name: string;
+            /** Jurisdiction */
+            jurisdiction: string;
+            /** Connector Key */
+            connector_key: string;
+            /** Status */
+            status: string;
+            /** Last Sync Mode */
+            last_sync_mode?: string | null;
+            /** Last Synced At */
+            last_synced_at?: string | null;
+        };
+        /**
+         * PublicStatus
+         * @description Read-only, unauthenticated aggregates for the public /docs page.
+         *
+         *     Counts and modes only: no risk titles, supplier names, quotes, users or
+         *     error strings.
+         */
+        PublicStatus: {
+            /** App */
+            app: string;
+            /** Version */
+            version: string;
+            /** Revision */
+            revision?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "degraded";
+            /**
+             * Database
+             * @enum {string}
+             */
+            database: "ok" | "unavailable";
+            modes: components["schemas"]["PublicModes"];
+            counts?: components["schemas"]["PublicCounts"] | null;
+            evals?: components["schemas"]["PublicEval"] | null;
+            audit?: components["schemas"]["PublicAudit"] | null;
+            last_pipeline_run?: components["schemas"]["PublicPipelineRun"] | null;
+            /** Sources */
+            sources?: components["schemas"]["PublicSourceSync"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Cache Seconds */
+            cache_seconds: number;
         };
         /** RefreshTokenRequest */
         RefreshTokenRequest: {
@@ -4087,6 +4334,118 @@ export interface operations {
             };
         };
     };
+    start_run_api_v1_pipeline_runs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Demo-Role"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PipelineRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineRunStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_api_v1_pipeline_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Demo-Role"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_events_api_v1_pipeline_runs__run_id__events_get: {
+        parameters: {
+            query?: {
+                /** @description Replay events after this seq */
+                after?: number | null;
+            };
+            header?: {
+                "Last-Event-ID"?: string | null;
+                "X-Demo-Role"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-Sent Events: run_started, node_started, node_finished, node_failed, error, unavailable and a final done event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Run not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     summary_api_v1_evals_summary_get: {
         parameters: {
             query?: never;
@@ -4145,6 +4504,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_status_api_v1_public_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicStatus"];
                 };
             };
         };
