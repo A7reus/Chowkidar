@@ -330,7 +330,12 @@
     "select": "Select a node to inspect it",
     "openRisk": "Open risk detail",
     "clickHint": "Drag to pan · scroll to zoom · click a node",
-    "source": "Graph projection from the operational Postgres database. Neo4j is not wired in this pilot."
+    "sourceNeo4j": "Served from the Neo4j graph projection, synced from Postgres {syncedAt}.",
+    "sourceNeo4jUnsynced": "Served from the Neo4j graph projection of the Postgres records.",
+    "sourcePostgres": "Served from the operational Postgres database.",
+    "sourceFallback": "Neo4j is the configured graph backend but was not used ({reason}), so Postgres served this graph.",
+    "hostedNote": "The hosted pilot runs on the Postgres graph backend. Neo4j is an optional backend for self-hosted deployments.",
+    "inspectorNote": "Node IDs map directly to operational records. With the optional Neo4j backend, the same nodes are projected into Neo4j."
   },
   "evals": {
     "title": "Evaluations",
@@ -384,6 +389,8 @@
     "graphPaths": "Traversal paths",
     "inferredNote": "{count, plural, one {# policy link is} other {# policy links are}} inferred from shared keywords.",
     "openGraph": "Open graph",
+    "graphBackend": "Traversal: {backend}",
+    "graphBackendFallback": "Traversal: Postgres (Neo4j not used: {reason})",
     "linkedEntities": "Linked",
     "fusedRelevance": "retrieval + graph relevance",
     "viaGraph": "Via graph",

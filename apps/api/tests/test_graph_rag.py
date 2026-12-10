@@ -628,6 +628,7 @@ def test_mcp_graph_tool_returns_chunks_and_subgraph(monkeypatch) -> None:
     assert data["results"][0]["related_entities"]
     assert data["nodes"] and data["edges"]
     assert data["paths"] and data["traversal_summary"]
+    assert data["graph_backend"] == "postgres"
     assert {"source", "target", "label", "inferred"} <= set(data["edges"][0])
 
 

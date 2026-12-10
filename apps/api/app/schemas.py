@@ -404,9 +404,25 @@ class GraphEdge(BaseModel):
     label: str
 
 
+GraphBackend = Literal["postgres", "neo4j"]
+
+
 class GraphOut(BaseModel):
     nodes: list[GraphNode]
     edges: list[GraphEdge]
+    backend: GraphBackend = Field(
+        default="postgres", description="Store that actually served this graph."
+    )
+    backend_note: str | None = Field(
+        default=None,
+        description=(
+            "Why Postgres served the graph although GRAPH_BACKEND=neo4j "
+            "(neo4j_not_configured, neo4j_unreachable, neo4j_error, projection_empty)."
+        ),
+    )
+    projection_synced_at: str | None = Field(
+        default=None, description="When the Neo4j projection was last synced (Neo4j only)."
+    )
 
 
 class SearchResult(BaseModel):
@@ -501,6 +517,16 @@ class GraphRAGResponse(SearchResponse):
     paths: list[GraphRAGPath]
     traversal_summary: str
     hops: int
+    graph_backend: GraphBackend = Field(
+        default="postgres", description="Store that actually ran the multi-hop traversal."
+    )
+    graph_backend_note: str | None = Field(
+        default=None,
+        description=(
+            "Why Postgres ran the traversal although GRAPH_BACKEND=neo4j "
+            "(neo4j_not_configured, neo4j_unreachable, neo4j_error, projection_stale)."
+        ),
+    )
 
 
 class PipelineRunRequest(BaseModel):

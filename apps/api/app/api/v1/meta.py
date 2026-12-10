@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.connectors import live_connector_keys
 from app.core.config import get_settings
+from app.graph.neo4j_client import backend_status
 from app.services.scheduler import scheduler_next_run_at, scheduler_running
 
 router = APIRouter(prefix="/meta", tags=["meta"])
@@ -112,5 +113,8 @@ async def meta() -> dict:
         "scheduler_running": scheduler_running(),
         "scheduler_next_run_at": scheduler_next_run_at(),
         "storage_backend": settings.storage_backend,
+        # Configured graph backend, the backend that served the most recent
+        # graph read in this process, and the last Neo4j projection sync.
+        **backend_status(),
         "roles": ["admin", "analyst", "approver", "viewer"],
     }

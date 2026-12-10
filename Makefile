@@ -62,6 +62,14 @@ retrieval-eval:
 refresh-evidence:
 	cd apps/api && uv run python -m scripts.refresh_evidence
 
+# Optional Neo4j graph backend (needs NEO4J_URI/USER/PASSWORD; see docs/GRAPH_RAG.md)
+.PHONY: graph-sync graph-parity
+graph-sync:
+	cd apps/api && uv run python -m scripts.graph_sync
+
+graph-parity:
+	cd apps/api && uv run python -m scripts.graph_parity
+
 evals:
 	cd apps/api && uv run python -m scripts.run_evals
 

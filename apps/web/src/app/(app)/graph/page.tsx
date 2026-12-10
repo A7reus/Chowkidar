@@ -119,6 +119,7 @@ function NodeInspector({
   graph: GraphData;
   selectedId: string | null;
 }) {
+  const t = useTranslations("graph");
   const selected = graph.nodes.find((node) => node.id === selectedId);
   const connections = selected
     ? graph.edges.filter((edge) => edge.source === selected.id || edge.target === selected.id)
@@ -182,10 +183,7 @@ function NodeInspector({
           <div className="mt-4 rounded-lg border border-border-soft bg-white/[0.015] p-3">
             <div className="flex items-start gap-2">
               <Info className="mt-0.5 size-3 shrink-0 text-muted-2" />
-              <p className="text-[9px] leading-relaxed text-muted-2">
-                Node IDs map directly to operational records. In production, the same projection is
-                materialized in Neo4j Aura.
-              </p>
+              <p className="text-[9px] leading-relaxed text-muted-2">{t("inspectorNote")}</p>
             </div>
           </div>
         </div>
@@ -250,6 +248,17 @@ export default function GraphPage() {
 
   const defaultRiskId = graph.data.nodes.find((node) => node.kind === "risk")?.id ?? null;
   const effectiveSelectedId = selectedId ?? defaultRiskId;
+
+  // Which store served the graph, as reported by the API.
+  const { backend, backend_note: backendNote, projection_synced_at: syncedAt } = graph.data;
+  const sourceText =
+    backend === "neo4j"
+      ? syncedAt
+        ? t("sourceNeo4j", { syncedAt: new Date(syncedAt).toLocaleString() })
+        : t("sourceNeo4jUnsynced")
+      : backendNote
+        ? t("sourceFallback", { reason: backendNote })
+        : t("sourcePostgres");
 
   const counts = graph.data.nodes.reduce<Record<string, number>>((acc, node) => {
     acc[node.kind] = (acc[node.kind] ?? 0) + 1;
@@ -326,13 +335,17 @@ export default function GraphPage() {
         <NodeInspector graph={graph.data} selectedId={effectiveSelectedId} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted-2">
+      <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted-2" data-testid="graph-backend">
         <Info className="size-3" />
-        {t("source")}
+        <span className="rounded border border-border bg-white/[0.02] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em]">
+          {graph.data.backend === "neo4j" ? "Neo4j" : "Postgres"}
+        </span>
+        {sourceText}
         <span className="ml-auto flex items-center gap-1.5">
           <span className="size-1.5 rounded-full bg-rose-400" /> animated edges connect risks
         </span>
       </div>
+      <p className="px-1 text-[10px] leading-relaxed text-muted-2">{t("hostedNote")}</p>
       <p className="px-1 text-[10px] leading-relaxed text-muted-2">
         Graph relationships are derived from the same risk register used for the audit pack. A
         relationship is a prompt for review, not a legal conclusion. {titleCase("not legal advice")}.
