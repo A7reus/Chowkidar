@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "chowkidar-risk": {
+      "command": "uv",
+      "args": ["run", "--directory", "apps/api", "python", "-m", "app.mcp.server"]
+    },
+    "chowkidar-evidence": {
+      "command": "uv",
+      "args": ["run", "--directory", "apps/api", "python", "-m", "app.mcp.evidence_server"]
+    },
+    "fetch": {
+      "command": "uvx",
+      "args": ["mcp-server-fetch"]
+    }
+  }
+}
