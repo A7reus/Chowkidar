@@ -53,7 +53,13 @@ export function ExposureTreemap({ shares }: { shares: ConcentrationShare[] }) {
   const layout = React.useMemo(() => {
     const root = hierarchy(buildTree(shares))
       .sum((d) => (d.share ? d.share.total_score : 0))
-      .sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
+      // Tiers keep their reading order (1, 2, 3); suppliers inside a tier are
+      // largest first, which is what squarify lays out best.
+      .sort((a, b) =>
+        a.depth === 1 && b.depth === 1
+          ? (a.data.tier ?? 99) - (b.data.tier ?? 99)
+          : (b.value ?? 0) - (a.value ?? 0),
+      );
     return treemap<TreeDatum>()
       .tile(treemapSquarify)
       .size([width, height])
