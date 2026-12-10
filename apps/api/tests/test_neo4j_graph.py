@@ -413,12 +413,16 @@ async def test_unconfigured_neo4j_reports_postgres(monkeypatch) -> None:
     assert status.last_used == "postgres"
 
 
+def _settings(**values: Any) -> Settings:
+    return Settings(_env_file=None, **values)  # pyright: ignore[reportCallIssue]
+
+
 def test_graph_backend_setting_is_validated() -> None:
-    assert Settings(graph_backend="neo4j", neo4j_uri="bolt://x:7687").neo4j_enabled
-    assert not Settings(graph_backend="postgres", neo4j_uri="bolt://x:7687").neo4j_enabled
-    assert not Settings(graph_backend="neo4j", neo4j_uri="").neo4j_enabled
+    assert _settings(graph_backend="neo4j", neo4j_uri="bolt://x:7687").neo4j_enabled
+    assert not _settings(graph_backend="postgres", neo4j_uri="bolt://x:7687").neo4j_enabled
+    assert not _settings(graph_backend="neo4j", neo4j_uri="").neo4j_enabled
     with pytest.raises(ValueError):
-        Settings(graph_backend="memgraph")
+        _settings(graph_backend="memgraph")
 
 
 def test_default_backend_is_postgres_and_skips_neo4j(monkeypatch) -> None:
