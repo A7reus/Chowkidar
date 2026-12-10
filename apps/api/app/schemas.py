@@ -554,6 +554,48 @@ class PipelineRunResponse(BaseModel):
     errors: list[str]
 
 
+class SupplierImportRow(BaseModel):
+    row: int
+    status: Literal["created", "updated", "unchanged", "rejected"]
+    name: str = ""
+    country: str | None = None
+    supplier_id: uuid.UUID | None = None
+    reason: str | None = None
+    changed_fields: list[str] = Field(default_factory=list)
+
+
+class SupplierImportReport(BaseModel):
+    dry_run: bool
+    format: Literal["csv", "xlsx"]
+    filename: str
+    sha256: str
+    total_rows: int
+    created: int
+    updated: int
+    unchanged: int
+    rejected: int
+    rows: list[SupplierImportRow]
+
+
+class DocumentUploadResponse(BaseModel):
+    duplicate: bool
+    signal_id: uuid.UUID
+    source_id: uuid.UUID
+    title: str
+    filename: str
+    sha256: str
+    size_bytes: int
+    content_type: str
+    parser: str
+    pages: int | None = None
+    chars: int
+    truncated: bool = False
+    chunks: int
+    message: str
+    pipeline: PipelineRunResponse | None = None
+    pipeline_error: str | None = None
+
+
 class LineageNode(BaseModel):
     id: str
     kind: Literal[
@@ -661,6 +703,49 @@ class WarehouseExportOut(BaseModel):
     size_bytes: int
     exported_at: datetime
     download_url: str
+
+
+class InternalSourceOut(BaseModel):
+    """A source as automation sees it: addressed by its stable slug (stream_key)."""
+
+    slug: str
+    name: str
+    connector: str
+    live_capable: bool
+    status: str
+    last_sync_mode: str | None = None
+    last_synced_at: datetime | None = None
+
+
+class InternalPipelineRunRequest(BaseModel):
+    mode: Literal["mock", "live"] = "mock"
+    source_slugs: list[str] | None = Field(default=None, max_length=20)
+
+
+class WebhookTargetOut(BaseModel):
+    target: str
+
+
+class WebhookStatusOut(BaseModel):
+    enabled: bool
+    signed: bool
+    targets: list[WebhookTargetOut]
+    events: list[str]
+
+
+class WebhookDeliveryOut(BaseModel):
+    target: str
+    outcome: Literal["delivered", "failed", "refused"]
+    ok: bool
+    attempts: int
+    status_code: int | None = None
+    error: str | None = None
+
+
+class WebhookTestResponse(BaseModel):
+    enabled: bool
+    delivery_id: str | None = None
+    results: list[WebhookDeliveryOut]
 
 
 class SignalAnomalyOut(BaseModel):

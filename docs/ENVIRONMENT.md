@@ -285,13 +285,21 @@ fallback remains available when a provider fails.
 | `hybrid` | Try the live connector; on failure, replay the fixture and label the run `fixture_fallback` with `status=degraded`. |
 | `live` | Try the live connector; on failure, record `live_failed` and return `502`. |
 
-Live connectors and scrapers are implemented for `gdelt`, `federal_register`, and `web_scraper` (DOM table/card parsing and Playwright headless browser). Bangladesh Bank circulars can be synced live via the `web_scraper` connector or replayed via fixtures. EUR-Lex and UFLPA remain fixture-backed. The GDELT public endpoint is rate-limited to roughly one request every five seconds and may return `429` with an HTML body; the connector retries once, then hybrid mode falls back.
+Live connectors and scrapers are implemented for `gdelt`, `federal_register`, `rss` (RSS 2.0, RSS 1.0 and Atom feeds), and `web_scraper` (DOM table/card parsing and Playwright headless browser). Bangladesh Bank circulars can be synced live via the `web_scraper` connector or replayed via fixtures. EUR-Lex and UFLPA remain fixture-backed. The GDELT public endpoint is rate-limited to roughly one request every five seconds and may return `429` with an HTML body; the connector retries once, then hybrid mode falls back.
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `LIVE_CONNECTOR_TIMEOUT_SECONDS` | `25` | Per-request connector timeout |
 | `LIVE_CONNECTOR_MAX_RECORDS` | `10` | Maximum records requested per connector |
 | `LIVE_CONNECTOR_USER_AGENT` | `Chowkidar/0.1 (compliance-risk pilot)` | Polite user agent |
+| `RSS_FEED_URLS` | empty | Comma-separated feed URLs that replace the seeded feed list of the RSS source. Empty uses the seeded feeds |
+| `RSS_MAX_ITEMS_PER_FEED` | `5` | Newest entries taken from each feed per sync (1–50); the source's `connector_config.max_items_per_feed` wins when set |
+| `RSS_MAX_BYTES` | `2097152` | Byte cap per feed response |
+| `SUPPLIER_IMPORT_MAX_BYTES` | `1048576` | Byte cap for a supplier CSV/XLSX upload |
+| `SUPPLIER_IMPORT_MAX_ROWS` | `1000` | Row cap per supplier import |
+| `DOCUMENT_UPLOAD_MAX_BYTES` | `10485760` | Byte cap for an uploaded document |
+| `DOCUMENT_UPLOAD_MAX_PAGES` | `200` | Page cap for an uploaded PDF |
+| `DOCUMENT_UPLOAD_MAX_CHARS` | `100000` | Extracted text kept per document; longer text is truncated and flagged |
 | `ENABLE_SCHEDULER` | `false` | Start the in-process APScheduler job |
 | `SCHEDULER_INTERVAL_MINUTES` | `60` | Sync interval |
 | `SCHEDULER_RUN_ON_START` | `false` | Run once at startup |
@@ -299,8 +307,15 @@ Live connectors and scrapers are implemented for `gdelt`, `federal_register`, an
 | `PIPELINE_LIVE_MAX_SIGNALS` | `6` | Smaller pipeline bound for slower live runs |
 | `PIPELINE_MAX_REPAIR_ATTEMPTS` | `1` | Bounded evidence-repair cycles (0–3) |
 
-The scheduler is the supported ingestion path. n8n remains optional and is not
-the pilot path. With `SCHEDULER_RUN_ON_START=false`, omit `next_run_time`
+RSS feed entries skip the per-document LLM chunk context
+(`RAG_CONTEXTUAL_MODE=llm`) because they are short and arrive in volume; this
+keeps a feed sync from spending the free-tier model quota. Uploaded documents
+still get one context call per document.
+
+The in-process scheduler is the default ingestion path and needs no extra
+infrastructure. A self-hosted n8n workflow can drive the same sync and pipeline
+services through the internal API instead; see [`AUTOMATION.md`](AUTOMATION.md).
+The hosted pilot does not run n8n. With `SCHEDULER_RUN_ON_START=false`, omit `next_run_time`
 entirely so the interval trigger arms normally; an explicit `None` pauses the
 job. Use `scheduler_next_run_at` in `/healthz` or `/api/v1/meta` to confirm the
 job is armed.
@@ -315,7 +330,12 @@ None of these are needed for the demo:
 | `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` | Neo4j connection for `make graph-sync` and `GRAPH_BACKEND=neo4j`. Empty `NEO4J_URI` (the code default) means Neo4j is not configured. `.env.example` matches the `neo4j` service in `infra/docker-compose.yml` |
 | `NEO4J_CONNECT_TIMEOUT_SECONDS`, `NEO4J_RETRY_COOLDOWN_SECONDS` | Default `3` and `30`. After a connection failure the API skips Neo4j for the cooldown instead of waiting for the timeout on every request |
 | `GRAPH_SYNC_AFTER_PIPELINE` | Default `true`. With `GRAPH_BACKEND=neo4j`, refresh the Neo4j projection in a background task after each `POST /api/v1/pipeline/run` |
-| `INTERNAL_API_KEY`, `N8N_API_URL` | Optional n8n integration; not the pilot path |
+| `INTERNAL_API_KEY` | Enables `/api/v1/internal/*` for automation (n8n). Empty or the example placeholder keeps the routes disabled (`404`). Compared in constant time against `X-Internal-Key` |
+| `N8N_API_URL` | Reserved; the API does not call n8n |
+| `N8N_CHOWKIDAR_API_URL`, `N8N_PIPELINE_MODE`, `N8N_NOTIFY_WEBHOOK_URL` | Compose and Makefile only: where the n8n container reaches the API (default `http://host.docker.internal:8000`), the pipeline mode the workflow requests (default `mock`), and an optional URL the workflow posts its summary to |
+| `WEBHOOK_URLS` | Comma-separated outbound webhook targets. Empty means off. `https` only, with no private, link-local or reserved addresses; `http` and loopback are accepted only when `APP_ENV=development` |
+| `WEBHOOK_SECRET` | HMAC-SHA256 signing key for `X-Chowkidar-Signature`. Strongly recommended; without it deliveries are unsigned |
+| `WEBHOOK_TIMEOUT_SECONDS`, `WEBHOOK_MAX_ATTEMPTS` | Per-attempt timeout (default 5 s, max 30) and attempts including the first (default 3, max 5) |
 | `ENABLE_SCHEDULER`, `SCHEDULER_INTERVAL_MINUTES`, `SCHEDULER_RUN_ON_START` | In-process scheduler; the supported ingestion path |
 | `SENTRY_DSN` | Optional API error reporting |
 | `POSTHOG_KEY`, `POSTHOG_HOST` | Reserved; no current web/API client |

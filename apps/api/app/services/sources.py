@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.connectors import ConnectorError, get_connector
-from app.connectors.base import ConnectorSignal
+from app.connectors.base import ConnectorSignal, ReportingSourceConnector
 from app.core.audit import record_audit
 from app.core.auth import Role, UserContext
 from app.core.config import ROOT_DIR, get_settings
@@ -80,7 +80,8 @@ async def _store_signal(
     supplier_id: Any,
     ingested_at: datetime,
     chunk_extra: dict[str, Any],
-) -> None:
+    contextual: bool = True,
+) -> Signal:
     signal = Signal(
         source_id=source.id,
         supplier_id=supplier_id,
@@ -107,6 +108,7 @@ async def _store_signal(
         citation_label=f"{source.name} — {signal.title}",
         section_path="Signal body",
         extra=chunk_extra,
+        contextual=contextual,
     )
     for chunk in chunks:
         session.add(
@@ -121,6 +123,7 @@ async def _store_signal(
                 extra=chunk.metadata,
             )
         )
+    return signal
 
 
 async def _insert_live_signals(
@@ -129,11 +132,14 @@ async def _insert_live_signals(
     signals: list[ConnectorSignal],
     *,
     ingested_at: datetime,
+    fixture: bool = False,
 ) -> int:
     if not signals:
         return 0
     existing = await _existing_external_ids(session, source.id)
     suppliers = list((await session.execute(select(Supplier))).scalars().all())
+    connector = get_connector(source.connector_key)
+    contextual = bool(getattr(connector, "contextual_chunks", True))
     created = 0
     for item in signals:
         if item.external_id in existing:
@@ -155,7 +161,12 @@ async def _insert_live_signals(
             metadata=item.metadata,
             supplier_id=supplier_id,
             ingested_at=ingested_at,
-            chunk_extra={"connector": source.connector_key, "live": True},
+            contextual=contextual,
+            chunk_extra=(
+                {"connector": source.connector_key, "fixture": True, "demo": True}
+                if fixture
+                else {"connector": source.connector_key, "live": True}
+            ),
         )
         created += 1
     return created
@@ -173,6 +184,17 @@ async def _replay_fixture(
         None,
     )
     if source_config is None:
+        return 0
+    if not any(item["source_key"] == source_config["key"] for item in fixture["signals"]):
+        # Connectors that ship their own offline snapshot (e.g. RSS feed
+        # files) replay it through the real parser instead of demo.json.
+        connector = get_connector(source.connector_key)
+        fixture_signals = getattr(connector, "fixture_signals", None)
+        if callable(fixture_signals):
+            signals = cast(list[ConnectorSignal], fixture_signals(source))
+            return await _insert_live_signals(
+                session, source, signals, ingested_at=ingested_at, fixture=True
+            )
         return 0
 
     existing = await _existing_external_ids(session, source.id)
@@ -250,12 +272,23 @@ async def sync_source(
 
     if live_allowed and connector is not None:
         try:
-            live_signals = await connector.fetch(source)
+            partial_failures: list[str] = []
+            if isinstance(connector, ReportingSourceConnector):
+                live_signals, partial_failures = await connector.fetch_with_report(source)
+            else:
+                live_signals = await connector.fetch(source)
             signals_created = await _insert_live_signals(
                 session, source, live_signals, ingested_at=now
             )
             mode = "live"
             status = "healthy"
+            if partial_failures:
+                # Some feeds answered and some did not: the run is live, but
+                # the source is degraded and the failing feeds are named.
+                status = "degraded"
+                error = (
+                    f"{len(partial_failures)} feed(s) failed: " + "; ".join(partial_failures)
+                )[:600]
         except ConnectorError as exc:
             error = _safe_error(exc)
             if settings.data_mode == "live":
@@ -311,6 +344,8 @@ async def sync_source(
 
     if mode == "live":
         message = f"Synced {source.name}: {signals_created} new live signal(s)."
+        if error:
+            message = f"{message} {error}"
     elif mode == "fixture_fallback":
         message = (
             f"Live connector failed for {source.name}; fixture fallback created "

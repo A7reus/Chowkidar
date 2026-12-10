@@ -4,7 +4,7 @@ import hashlib
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 import httpx
 
@@ -36,6 +36,18 @@ class SourceConnector(Protocol):
         *,
         client: httpx.AsyncClient | None = None,
     ) -> list[ConnectorSignal]: ...
+
+
+@runtime_checkable
+class ReportingSourceConnector(Protocol):
+    """A connector that reports per-feed failures alongside its signals."""
+
+    async def fetch_with_report(
+        self,
+        source: Any,
+        *,
+        client: httpx.AsyncClient | None = None,
+    ) -> tuple[list[ConnectorSignal], list[str]]: ...
 
 
 def stable_external_id(prefix: str, value: str) -> str:

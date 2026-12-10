@@ -93,7 +93,7 @@ Primary demo streams:
 4. **GDELT** — global operational news for corroboration and supplier events. Live connector; rate-limited, hybrid fallback.
 5. **US Federal Register** — trade and supply-chain rules. Live connector.
 
-Each source has a `stream_key`, `connector_key`, jurisdiction, status, last sync, `last_sync_mode`, `last_signal_count`, and a sanitized `last_error`. The seed includes 13 signals across the five streams. The in-process APScheduler job runs the live-capable sources when `ENABLE_SCHEDULER=true`; it is running on Render. n8n remains optional. `DATA_MODE=fixture|hybrid|live` is implemented; a failed hard live run is surfaced as `live_failed`, not a fake healthy sync.
+Each source has a `stream_key`, `connector_key`, jurisdiction, status, last sync, `last_sync_mode`, `last_signal_count`, and a sanitized `last_error`. The seed includes 13 signals across the original five streams; a sixth stream (`trade_feeds`, RSS/Atom connector) and the upload-only "Uploaded documents" source start empty. Uploaded documents (`POST /api/v1/sources/uploads`) become signals with evidence chunks under that source, deduplicated by SHA-256; supplier registries are imported with `POST /api/v1/suppliers/import` (see `docs/API.md`). The in-process APScheduler job runs the live-capable sources when `ENABLE_SCHEDULER=true`; it is running on Render. n8n remains optional. `DATA_MODE=fixture|hybrid|live` is implemented; a failed hard live run is surfaced as `live_failed`, not a fake healthy sync.
 
 See [`DATA_SOURCES.md`](DATA_SOURCES.md).
 

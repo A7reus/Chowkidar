@@ -11,6 +11,7 @@ from app.core.audit import record_audit
 from app.core.auth import Role, UserContext
 from app.db.models import Approval
 from app.schemas import ApprovalOut
+from app.services import webhooks
 from app.services.serializers import approval_out
 
 
@@ -105,6 +106,15 @@ async def decide_approval(
             "rationale": rationale,
             "demo": True,
         },
+    )
+    webhooks.approval_decided(
+        session,
+        approval_id=str(approval.id),
+        status=approval.status,
+        risk_id=str(approval.risk_id) if approval.risk_id else "",
+        risk_title=approval.risk.title if approval.risk else "",
+        decided_by_name=actor.name,
+        decided_by_role=actor.role.value,
     )
     return approval_out(approval)
 

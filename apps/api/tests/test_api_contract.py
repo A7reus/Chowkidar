@@ -40,7 +40,7 @@ async def test_meta_exposes_streams_and_scheduler_state() -> None:
         response = await client.get("/api/v1/meta")
     assert response.status_code == 200
     payload = response.json()
-    assert len(payload["streams"]) == 5
+    assert len(payload["streams"]) == 6
     assert isinstance(payload["scheduler_enabled"], bool)
     assert isinstance(payload["scheduler_running"], bool)
     assert payload["scheduler_next_run_at"] is None or isinstance(

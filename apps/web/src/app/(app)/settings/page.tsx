@@ -7,8 +7,10 @@ import {
   HardDrive,
   LogOut,
   Server,
+  Send,
   ShieldCheck,
   UserRound,
+  Webhook,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -17,13 +19,81 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageSkeleton } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
 import { API_URL, apiFetch } from "@/lib/api/client";
-import { useHealth, useMeta } from "@/lib/api/hooks";
+import { useHealth, useMeta, useSendTestWebhook, useWebhookStatus } from "@/lib/api/hooks";
 import { useAuthStore, usePermissions } from "@/lib/auth/store";
 
 const AUTH_LABELS: Record<string, string> = {
   dev: "authDev",
   supabase: "authSupabase",
 };
+
+function WebhookPanel() {
+  const t = useTranslations("settings");
+  const status = useWebhookStatus(true);
+  const sendTest = useSendTestWebhook();
+  const enabled = Boolean(status.data?.enabled);
+  const results = sendTest.data?.results ?? [];
+
+  return (
+    <section className="panel p-5">
+      <div className="mb-3 flex items-center gap-2">
+        <Webhook className="size-4 text-accent" />
+        <h2 className="font-display text-sm font-semibold text-slate-100">{t("webhooks")}</h2>
+      </div>
+      <p className="text-[11px] leading-relaxed text-muted">{t("webhooksNote")}</p>
+      <DetailRow
+        label={t("webhooksStatus")}
+        value={enabled ? t("webhooksEnabled") : t("webhooksDisabled")}
+      />
+      {enabled ? (
+        <>
+          <DetailRow
+            label={t("webhooksTargets")}
+            value={(status.data?.targets ?? []).map((target) => target.target).join(", ")}
+          />
+          <DetailRow
+            label={t("webhooksSigned")}
+            value={status.data?.signed ? t("webhooksSignedYes") : t("webhooksSignedNo")}
+          />
+        </>
+      ) : null}
+      <Button
+        variant="outline"
+        className="mt-4"
+        disabled={!enabled || sendTest.isPending}
+        onClick={() => sendTest.mutate()}
+      >
+        <Send className="size-3.5" />
+        {sendTest.isPending ? t("webhooksSending") : t("webhooksSendTest")}
+      </Button>
+      {sendTest.isError ? (
+        <p role="alert" className="mt-3 text-[10px] text-red-300">
+          {t("webhooksTestError")}
+        </p>
+      ) : null}
+      {results.length ? (
+        <ul className="mt-3 space-y-1.5" aria-live="polite">
+          {results.map((result) => (
+            <li
+              key={result.target}
+              className={`rounded-lg border p-2 text-[10px] ${
+                result.ok
+                  ? "border-emerald-400/20 bg-emerald-400/[0.05] text-emerald-100"
+                  : "border-amber-400/20 bg-amber-400/[0.05] text-amber-100"
+              }`}
+            >
+              <span className="font-mono">{result.target}</span>
+              {" · "}
+              {result.ok
+                ? t("webhooksDelivered", { status: result.status_code ?? 0 })
+                : t("webhooksNotDelivered", { reason: result.error ?? result.outcome })}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
@@ -40,7 +110,7 @@ export default function SettingsPage() {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
-  const { readOnly } = usePermissions();
+  const { readOnly, isAdmin } = usePermissions();
   const meta = useMeta();
   const health = useHealth();
 
@@ -133,6 +203,8 @@ export default function SettingsPage() {
           </Button>
         </section>
       </div>
+
+      {isAdmin ? <WebhookPanel /> : null}
 
       <p className="text-[9px] text-muted-2">{common("notLegalAdvice")}</p>
     </div>

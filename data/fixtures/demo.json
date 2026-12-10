@@ -351,6 +351,73 @@
         "document_type": "RULE"
       },
       "last_synced_hours_ago": 14
+    },
+    {
+      "key": "trade_feeds",
+      "name": "Trade & labour feeds (RSS/Atom)",
+      "stream_key": "trade_feeds",
+      "source_type": "news",
+      "jurisdiction": "GLOBAL",
+      "url": "https://www.cbp.gov/rss/trade/forced-labor",
+      "cadence": "hourly",
+      "status": "healthy",
+      "connector_key": "rss",
+      "connector_config": {
+        "max_items_per_feed": 5,
+        "feeds": [
+          {
+            "label": "GOV.UK news: \"forced labour\"",
+            "jurisdiction": "UK",
+            "url": "https://www.gov.uk/search/news-and-communications.atom?keywords=%22forced+labour%22"
+          },
+          {
+            "label": "GOV.UK news: \"modern slavery\"",
+            "jurisdiction": "UK",
+            "url": "https://www.gov.uk/search/news-and-communications.atom?keywords=%22modern+slavery%22",
+            "fixture": "govuk_modern_slavery.atom.xml"
+          },
+          {
+            "label": "UK OFSI (financial sanctions)",
+            "jurisdiction": "UK",
+            "url": "https://www.gov.uk/government/organisations/office-of-financial-sanctions-implementation.atom"
+          },
+          {
+            "label": "US CBP: trade - forced labor",
+            "jurisdiction": "US",
+            "url": "https://www.cbp.gov/rss/trade/forced-labor",
+            "fixture": "cbp_forced_labor.rss.xml"
+          },
+          {
+            "label": "US CBP: trade",
+            "jurisdiction": "US",
+            "url": "https://www.cbp.gov/rss/trade"
+          },
+          {
+            "label": "USTR press releases",
+            "jurisdiction": "US",
+            "url": "https://ustr.gov/rss.xml"
+          },
+          {
+            "label": "European Commission press corner",
+            "jurisdiction": "EU",
+            "url": "https://ec.europa.eu/commission/presscorner/api/rss?language=en"
+          }
+        ]
+      },
+      "seed_synced": false
+    },
+    {
+      "key": "uploads",
+      "name": "Uploaded documents",
+      "stream_key": "uploads",
+      "source_type": "upload",
+      "jurisdiction": "GLOBAL",
+      "url": "https://chowkidar.local/uploads",
+      "cadence": "on upload",
+      "status": "healthy",
+      "connector_key": "upload",
+      "connector_config": {},
+      "seed_synced": false
     }
   ],
   "signals": [

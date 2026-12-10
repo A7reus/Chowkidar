@@ -24,6 +24,12 @@ def _project_root() -> Path:
 
 ROOT_DIR = _project_root()
 
+# Values shipped in examples; treated as "unset" so a copied example never
+# opens the internal automation routes.
+INTERNAL_KEY_PLACEHOLDERS = frozenset(
+    {"change-me-internal", "replace-with-a-random-internal-key", "change-me"}
+)
+
 
 def _ollama_name(model: str) -> str:
     """Normalise a local model id to LiteLLM's ``ollama/<tag>`` form."""
@@ -130,17 +136,43 @@ class Settings(BaseSettings):
     # (only when GRAPH_BACKEND=neo4j and NEO4J_URI is set).
     graph_sync_after_pipeline: bool = True
 
-    internal_api_key: str = "change-me-internal"
+    # Machine-to-machine key for /api/v1/internal/* (n8n and other automation).
+    # Empty, or one of the documented placeholders, disables those routes (404).
+    internal_api_key: str = ""
     enable_scheduler: bool = False
     scheduler_interval_minutes: int = 60
     scheduler_run_on_start: bool = False
     n8n_api_url: str = "http://localhost:5678"
+
+    # Outbound webhooks. Off unless WEBHOOK_URLS is set (comma-separated).
+    # WEBHOOK_SECRET signs every delivery with HMAC-SHA256 (see docs/AUTOMATION.md).
+    webhook_urls: str = ""
+    webhook_secret: str = ""
+    webhook_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
+    webhook_max_attempts: int = Field(default=3, ge=1, le=5)
 
     live_connector_timeout_seconds: int = 25
     live_connector_max_records: int = 10
     live_connector_user_agent: str = (
         "Chowkidar/0.1 (compliance-risk pilot; +https://github.com/A7reus/Chowkidar)"
     )
+
+    # RSS / Atom connector. RSS_FEED_URLS (comma-separated) replaces the feed
+    # list stored on the seeded source; leave empty to use the seeded feeds.
+    rss_feed_urls: str = ""
+    rss_max_items_per_feed: int = Field(default=5, ge=1, le=50)
+    rss_max_bytes: int = Field(default=2 * 1024 * 1024, ge=10_000, le=20 * 1024 * 1024)
+
+    # Bulk import: supplier registry (CSV/XLSX) and document upload
+    # (PDF/TXT/Markdown/HTML). Files are parsed in memory and never written
+    # to disk; only extracted text and provenance are stored.
+    supplier_import_max_bytes: int = Field(default=1024 * 1024, ge=1024, le=20 * 1024 * 1024)
+    supplier_import_max_rows: int = Field(default=1000, ge=1, le=10_000)
+    document_upload_max_bytes: int = Field(
+        default=10 * 1024 * 1024, ge=1024, le=50 * 1024 * 1024
+    )
+    document_upload_max_pages: int = Field(default=200, ge=1, le=2000)
+    document_upload_max_chars: int = Field(default=100_000, ge=1000, le=2_000_000)
 
     # Third-party MCP server Chowkidar consumes as a client: the official
     # Fetch reference server (`mcp-server-fetch`), spawned over stdio. Off by
@@ -219,6 +251,24 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def webhook_url_list(self) -> list[str]:
+        return [url.strip() for url in self.webhook_urls.split(",") if url.strip()]
+
+    @property
+    def webhooks_enabled(self) -> bool:
+        return bool(self.webhook_url_list)
+
+    @property
+    def internal_api_enabled(self) -> bool:
+        """The internal automation routes exist only with a real, non-placeholder key."""
+        key = self.internal_api_key.strip()
+        return bool(key) and key not in INTERNAL_KEY_PLACEHOLDERS
+
+    @property
+    def is_local_dev(self) -> bool:
+        return self.app_env.lower() in {"development", "dev", "local", "test"}
 
     @property
     def ollama_model_suite_list(self) -> list[str]:

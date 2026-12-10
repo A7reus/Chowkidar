@@ -6,10 +6,13 @@ import {
   Clock3,
   Database,
   FileText,
+  FileUp,
   Landmark,
   Newspaper,
   RefreshCw,
+  Rss,
   Scale,
+  Sheet,
   ShieldAlert,
   Sparkles,
   WifiOff,
@@ -20,6 +23,8 @@ import { toast } from "sonner";
 
 import { PageHeader } from "@/components/common/page-header";
 import { ErrorState, PageSkeleton } from "@/components/common/states";
+import { ImportSuppliersDialog } from "@/components/sources/import-suppliers-dialog";
+import { UploadDocumentDialog } from "@/components/sources/upload-document-dialog";
 import { Button } from "@/components/ui/button";
 import { useDashboard, useMeta, useSources, useSyncSource } from "@/lib/api/hooks";
 import { usePermissions } from "@/lib/auth/store";
@@ -31,6 +36,8 @@ const sourceIcons: Record<string, React.ComponentType<{ className?: string }>> =
   us_uflpa: ShieldAlert,
   gdelt: Newspaper,
   us_federal_register: FileText,
+  trade_feeds: Rss,
+  uploads: FileUp,
 };
 
 const streamRole: Record<string, { label: string; variant: "success" | "info" | "warning" }> = {
@@ -39,6 +46,8 @@ const streamRole: Record<string, { label: string; variant: "success" | "info" | 
   us_uflpa: { label: "Supporting", variant: "info" },
   gdelt: { label: "News", variant: "warning" },
   us_federal_register: { label: "Rules", variant: "info" },
+  trade_feeds: { label: "News", variant: "warning" },
+  uploads: { label: "Uploads", variant: "info" },
 };
 
 const syncMode: Record<string, { label: string; className: string }> = {
@@ -58,6 +67,14 @@ const syncMode: Record<string, { label: string; className: string }> = {
     label: "Failed",
     className: "border-rose-400/20 bg-rose-400/10 text-rose-300",
   },
+  never: {
+    label: "Not synced",
+    className: "border-slate-400/20 bg-slate-400/10 text-slate-400",
+  },
+  upload: {
+    label: "Upload",
+    className: "border-sky-400/20 bg-sky-400/10 text-sky-300",
+  },
 };
 
 export default function SourcesPage() {
@@ -68,6 +85,9 @@ export default function SourcesPage() {
   const dashboard = useDashboard();
   const meta = useMeta();
   const syncSource = useSyncSource();
+  const imports = useTranslations("imports");
+  const [uploadOpen, setUploadOpen] = React.useState(false);
+  const [importOpen, setImportOpen] = React.useState(false);
 
   const healthById = new Map((dashboard.data?.source_health ?? []).map((item) => [item.id, item]));
 
@@ -105,7 +125,7 @@ export default function SourcesPage() {
 
       <div className="grid gap-3 sm:grid-cols-3">
         {[
-          { label: "Independent streams", value: items.length, icon: Database, tone: "text-sky-300" },
+          { label: "Independent streams", value: items.filter((source) => source.connector_key !== "upload").length, icon: Database, tone: "text-sky-300" },
           { label: "Primary regulatory", value: primaryCount, icon: Landmark, tone: "text-teal-300" },
           {
             label: "Signals monitored",
@@ -134,25 +154,54 @@ export default function SourcesPage() {
           <WifiOff className="size-4" />
         </div>
         <div>
-          <p className="text-[12px] font-medium text-slate-100">Five streams, live where the source allows.</p>
+          <p className="text-[12px] font-medium text-slate-100">Independent streams, live where the source allows.</p>
           <p className="mt-0.5 text-[10px] leading-relaxed text-muted">
             Bangladesh Bank circulars and EUR-Lex regulation are primary fixture-backed streams.
-            UFLPA entity-list signals are supporting evidence. GDELT news and the US Federal
-            Register run through live connectors when hybrid mode is enabled; if a connector is
-            unavailable, the run is labelled Fallback and never reported as a live sync.
+            UFLPA entity-list signals are supporting evidence. GDELT news, the US Federal
+            Register and the trade &amp; labour RSS/Atom feeds run through live connectors when
+            hybrid mode is enabled; if a connector is unavailable, the run is labelled Fallback
+            and never reported as a live sync. Uploaded documents arrive only through the upload
+            dialog below.
           </p>
         </div>
         <span className="ml-auto hidden shrink-0 rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-0.5 text-[9px] text-sky-200 md:block">
-          {meta.data?.streams.length ?? 5} streams
+          {meta.data?.streams.length ?? items.length} streams
         </span>
       </div>
+
+      <section id="bulk-import" className="panel flex flex-wrap items-center gap-3 p-4">
+        <div className="min-w-60 flex-1">
+          <h2 className="font-display text-sm font-semibold text-slate-100">{imports("sectionTitle")}</h2>
+          <p className="mt-0.5 text-[10px] leading-relaxed text-muted">{imports("sectionBody")}</p>
+        </div>
+        <Button
+          variant="secondary"
+          onClick={() => setUploadOpen(true)}
+          disabled={!canAnalyze}
+          title={canAnalyze ? undefined : imports("analystOnly")}
+        >
+          <FileUp />
+          {imports("uploadButton")}
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => setImportOpen(true)}
+          disabled={!canAnalyze}
+          title={canAnalyze ? undefined : imports("analystOnly")}
+        >
+          <Sheet />
+          {imports("importButton")}
+        </Button>
+      </section>
+      <UploadDocumentDialog open={uploadOpen} onOpenChange={setUploadOpen} />
+      <ImportSuppliersDialog open={importOpen} onOpenChange={setImportOpen} />
 
       <div className="grid gap-3 lg:grid-cols-2">
         {items.map((source) => {
           const Icon = sourceIcons[source.stream_key] ?? Database;
           const health = healthById.get(source.id);
           const role = streamRole[source.stream_key] ?? { label: "Supporting", variant: "info" as const };
-          const mode = syncMode[source.last_sync_mode ?? "fixture"] ?? syncMode.fixture;
+          const mode = syncMode[source.last_sync_mode ?? "never"] ?? syncMode.fixture;
           const isSyncing = syncSource.isPending && syncSource.variables === source.id;
           return (
             <article key={source.id} className="panel p-5">
@@ -224,30 +273,46 @@ export default function SourcesPage() {
               ) : null}
 
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border-soft pt-3">
-                <a
-                  href={source.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[10px] text-muted transition-colors hover:text-accent"
-                >
-                  Open source
-                  <ArrowUpRight className="size-3" />
-                </a>
+                {source.connector_key === "upload" ? null : (
+                  <a
+                    href={source.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[10px] text-muted transition-colors hover:text-accent"
+                  >
+                    Open source
+                    <ArrowUpRight className="size-3" />
+                  </a>
+                )}
                 <span className="text-[9px] text-muted-2">
                   Updated {source.last_synced_at ? formatDate(source.last_synced_at, "dd MMM, HH:mm") : "never"}
                 </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="ml-auto h-7"
-                  onClick={() => sync(source.id, source.name)}
-                  loading={isSyncing}
-                  disabled={!canAnalyze}
-                  title={canAnalyze ? "Sync this source" : "Analyst or admin access required"}
-                >
-                  <RefreshCw />
-                  {t("sync")}
-                </Button>
+                {source.connector_key === "upload" ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="ml-auto h-7"
+                    onClick={() => setUploadOpen(true)}
+                    disabled={!canAnalyze}
+                    title={canAnalyze ? imports("uploadButton") : imports("analystOnly")}
+                  >
+                    <FileUp />
+                    {imports("uploadButton")}
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="ml-auto h-7"
+                    onClick={() => sync(source.id, source.name)}
+                    loading={isSyncing}
+                    disabled={!canAnalyze}
+                    title={canAnalyze ? "Sync this source" : "Analyst or admin access required"}
+                  >
+                    <RefreshCw />
+                    {t("sync")}
+                  </Button>
+                )}
               </div>
             </article>
           );
@@ -262,8 +327,8 @@ export default function SourcesPage() {
           </div>
           <div className="mt-4 space-y-3">
             {[
-              { step: "01", title: "Schedule", body: "An in-process APScheduler job runs when ENABLE_SCHEDULER=true. n8n remains an optional integration, not the pilot path." },
-              { step: "02", title: "Fetch & normalize", body: "GDELT and the US Federal Register have live connectors. Hybrid mode falls back to fixture replay and labels the run Fallback." },
+              { step: "01", title: "Schedule", body: "An in-process APScheduler job runs when ENABLE_SCHEDULER=true. A self-hosted n8n workflow (infra/n8n) can trigger the same sync and pipeline through the key-protected internal API." },
+              { step: "02", title: "Fetch & normalize", body: "GDELT, the US Federal Register and RSS/Atom feeds have live connectors. Hybrid mode falls back to fixture replay and labels the run Fallback. Uploaded PDF/TXT/Markdown/HTML documents become signals too." },
               { step: "03", title: "Parse & chunk", body: "Connector text is normalized, chunked with source context, and embedded for citation retrieval. Docling is optional." },
               { step: "04", title: "Agent pipeline", body: "LangGraph extracts, maps, scores, drafts remediation, verifies, and runs one bounded evidence-repair loop when needed." },
             ].map((item) => (
