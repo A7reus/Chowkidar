@@ -18,7 +18,7 @@ Chowkidar needs **at least two distinct external data streams** plus internal co
 | Risk signals | GDELT news, OpenSanctions, UFLPA entity list | Detect supplier/counterparty risk and trigger due diligence |
 | Internal documents | Supplier list, policies, contracts, audit reports | Provide the company context for mapping and remediation |
 
-**What is actually wired:** five distinct streams. GDELT, the US Federal Register, and web-scraped regulatory circulars have real connectors in `apps/api/app/connectors/`, with normalization, dedupe by `(source_id, external_id)`, evidence chunking, and honest mode labels. Bangladesh Bank circulars can be synced live via the `web_scraper` connector (DOM + Playwright) or replayed via fixtures. EUR-Lex and UFLPA/DHS have fixture backups. The seed contains 13 signals across the five streams. The catalog below distinguishes implemented connectors from design targets; it is not a claim that every listed API is called.
+**What is actually wired:** six distinct streams plus user uploads. GDELT, the US Federal Register, RSS/Atom government newsroom feeds, and web-scraped regulatory circulars have real connectors in `apps/api/app/connectors/`, with normalization, dedupe by `(source_id, external_id)`, evidence chunking, and honest mode labels. Bangladesh Bank circulars can be synced live via the `web_scraper` connector (DOM + Playwright) or replayed via fixtures. EUR-Lex and UFLPA/DHS have fixture backups. The seed contains 13 signals across the original five streams; the RSS source and the "Uploaded documents" source start empty and unsynced. Analysts can also upload PDF/TXT/Markdown/HTML documents and import a supplier registry (CSV/XLSX), see §2.4a. The catalog below distinguishes implemented connectors from design targets; it is not a claim that every listed API is called.
 
 **Live connector & scraper contract**
 
@@ -59,6 +59,7 @@ The in-process APScheduler job calls the same service path when `ENABLE_SCHEDULE
 | Source | Type | Access | Demo use | Fallback |
 |---|---|---|---|---|
 | **GDELT** | Global news | REST/JSON, no key | Supplier labour/environmental/financial signals | Cached article list |
+| **Trade & labour RSS/Atom feeds** | Government newsrooms (UK, US, EU) | RSS 2.0 / Atom, no key | Forced-labour, sanctions and trade notices; see §3 | Bundled snapshots of two feeds (`data/fixtures/feeds/`) |
 | **OpenSanctions** | Sanctions/PEP | API; free tier/API key for some datasets | Screen suppliers/buyers | Cached entity list |
 | **UFLPA Entity List** | Forced labour | Public CSV/HTML | Check supplier/factory against list | Static CSV |
 | **OFAC SDN** | Sanctions | Public CSV/HTML | Screen counterparties | Static CSV |
@@ -77,6 +78,20 @@ The in-process APScheduler job calls the same service path when `ENABLE_SCHEDULE
 | Risk register | CSV | Prior risks, owners, status | Synthetic |
 
 > Clearly label synthetic data in the UI and demo. Do not attribute fabricated allegations to real companies.
+
+### 2.4a User uploads and bulk import (implemented)
+
+Analysts and admins can add data that no feed carries, from the Sources page
+or the API (`docs/API.md`, "Bulk import"):
+
+| Intake | Formats | Result | Dedupe / upsert |
+|---|---|---|---|
+| Document upload | PDF (text layer, via `pypdf`; no OCR), TXT, Markdown, HTML | One signal (`signal_type=document`) under the **Uploaded documents** source, with evidence chunks built by the same contextual chunker as connector signals; optional pipeline run for that signal | SHA-256 of the bytes is the external id: the same file never creates a second signal |
+| Supplier registry | CSV, XLSX (first sheet) | Rows created/updated in `suppliers`, with a per-row report (created/updated/unchanged/rejected + reason) and a dry-run mode | Case-insensitive name + country |
+
+The original files are not stored; only extracted text and provenance
+(filename, sha256, size, detected type, uploader) are kept. Every upload and
+import writes an audit event.
 
 ### 2.4 Licensing and terms review
 
@@ -109,6 +124,51 @@ real deployment needs a source-by-source terms review and a retention policy.
 - Filter by agency, type, publication date.
 - Cache responses; store raw JSON and parsed text.
 - **Implemented:** the connector requests recent `RULE` documents matching a term, filters by trade/supply-chain keywords at word boundaries, and normalizes the result. A local run returned 8 relevant rules; a second run created 0 new signals because of external-ID dedupe.
+
+### RSS / Atom feeds
+- Connector: `apps/api/app/connectors/rss.py` (key `rss`), seeded as the
+  **Trade & labour feeds (RSS/Atom)** source (`stream_key=trade_feeds`).
+- Parses RSS 2.0, RSS 1.0 (RDF) and Atom 1.0 with `defusedxml`: DTDs, entity
+  expansion ("billion laughs") and external entities (XXE) are refused.
+  Responses are streamed with a byte cap (`RSS_MAX_BYTES`), the shared
+  timeout and the generic `LIVE_CONNECTOR_USER_AGENT`.
+- Each entry becomes a `news` signal; the external id is a hash of the
+  entry's `guid`/`id` (or link), so re-syncs and the same story in two feeds
+  dedupe on `(source_id, external_id)`. HTML in summaries is stripped and
+  double-encoded entities are decoded. Severity uses the shared keyword rules.
+- One failing feed does not hide the others: the run stays `live`, the
+  source is marked `degraded`, and `last_error` names the failing feeds. Only
+  when every feed fails does the run fail (or fall back in hybrid mode).
+- Fixture mode parses two bundled snapshots through the same parser
+  (`data/fixtures/feeds/cbp_forced_labor.rss.xml`,
+  `govuk_modern_slavery.atom.xml`, captured from the live feeds on
+  2026-12-10).
+- Feeds are general newsroom feeds, so many entries are unrelated to the
+  company; the pipeline's triage step sets those aside before extraction.
+- `RSS_FEED_URLS` replaces the seeded list without a database change.
+
+Seeded feeds (each returned HTTP 200 with a valid feed from the development
+machine on 2026-12-10):
+
+| Label | Jurisdiction | Format | URL |
+|---|---|---|---|
+| GOV.UK news: "forced labour" | UK | Atom | `https://www.gov.uk/search/news-and-communications.atom?keywords=%22forced+labour%22` |
+| GOV.UK news: "modern slavery" | UK | Atom | `https://www.gov.uk/search/news-and-communications.atom?keywords=%22modern+slavery%22` |
+| UK OFSI (financial sanctions) | UK | Atom | `https://www.gov.uk/government/organisations/office-of-financial-sanctions-implementation.atom` |
+| US CBP: trade – forced labor | US | RSS 2.0 | `https://www.cbp.gov/rss/trade/forced-labor` |
+| US CBP: trade | US | RSS 2.0 | `https://www.cbp.gov/rss/trade` |
+| USTR press releases | US | RSS 2.0 | `https://ustr.gov/rss.xml` |
+| European Commission press corner | EU | RSS 2.0 | `https://ec.europa.eu/commission/presscorner/api/rss?language=en` |
+
+Candidates checked and not used: US DOL newsroom and ILAB feeds (`403` to
+automated clients), US State Department press feed (`403`), Business &
+Human Rights Resource Centre (bot challenge), ILO and DG Trade feed URLs
+tried (`404` or HTML, not a feed), and the EU press corner `policyarea`
+filter (`400`).
+
+A local live sync against all seven feeds created 33 signals (five per feed,
+four for the CBP forced-labour feed, one cross-feed duplicate removed); an
+immediate re-sync created 0.
 
 ### EUR-Lex
 - Public; RSS feeds and SPARQL endpoint.

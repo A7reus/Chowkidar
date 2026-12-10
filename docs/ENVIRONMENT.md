@@ -253,19 +253,32 @@ fallback remains available when a provider fails.
 | `hybrid` | Try the live connector; on failure, replay the fixture and label the run `fixture_fallback` with `status=degraded`. |
 | `live` | Try the live connector; on failure, record `live_failed` and return `502`. |
 
-Live connectors and scrapers are implemented for `gdelt`, `federal_register`, and `web_scraper` (DOM table/card parsing and Playwright headless browser). Bangladesh Bank circulars can be synced live via the `web_scraper` connector or replayed via fixtures. EUR-Lex and UFLPA remain fixture-backed. The GDELT public endpoint is rate-limited to roughly one request every five seconds and may return `429` with an HTML body; the connector retries once, then hybrid mode falls back.
+Live connectors and scrapers are implemented for `gdelt`, `federal_register`, `rss` (RSS 2.0, RSS 1.0 and Atom feeds), and `web_scraper` (DOM table/card parsing and Playwright headless browser). Bangladesh Bank circulars can be synced live via the `web_scraper` connector or replayed via fixtures. EUR-Lex and UFLPA remain fixture-backed. The GDELT public endpoint is rate-limited to roughly one request every five seconds and may return `429` with an HTML body; the connector retries once, then hybrid mode falls back.
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `LIVE_CONNECTOR_TIMEOUT_SECONDS` | `25` | Per-request connector timeout |
 | `LIVE_CONNECTOR_MAX_RECORDS` | `10` | Maximum records requested per connector |
 | `LIVE_CONNECTOR_USER_AGENT` | `Chowkidar/0.1 (compliance-risk pilot)` | Polite user agent |
+| `RSS_FEED_URLS` | empty | Comma-separated feed URLs that replace the seeded feed list of the RSS source. Empty uses the seeded feeds |
+| `RSS_MAX_ITEMS_PER_FEED` | `5` | Newest entries taken from each feed per sync (1–50); the source's `connector_config.max_items_per_feed` wins when set |
+| `RSS_MAX_BYTES` | `2097152` | Byte cap per feed response |
+| `SUPPLIER_IMPORT_MAX_BYTES` | `1048576` | Byte cap for a supplier CSV/XLSX upload |
+| `SUPPLIER_IMPORT_MAX_ROWS` | `1000` | Row cap per supplier import |
+| `DOCUMENT_UPLOAD_MAX_BYTES` | `10485760` | Byte cap for an uploaded document |
+| `DOCUMENT_UPLOAD_MAX_PAGES` | `200` | Page cap for an uploaded PDF |
+| `DOCUMENT_UPLOAD_MAX_CHARS` | `100000` | Extracted text kept per document; longer text is truncated and flagged |
 | `ENABLE_SCHEDULER` | `false` | Start the in-process APScheduler job |
 | `SCHEDULER_INTERVAL_MINUTES` | `60` | Sync interval |
 | `SCHEDULER_RUN_ON_START` | `false` | Run once at startup |
 | `PIPELINE_MAX_SIGNALS` | `20` | Pipeline bound in fixture/mock mode |
 | `PIPELINE_LIVE_MAX_SIGNALS` | `6` | Smaller pipeline bound for slower live runs |
 | `PIPELINE_MAX_REPAIR_ATTEMPTS` | `1` | Bounded evidence-repair cycles (0–3) |
+
+RSS feed entries skip the per-document LLM chunk context
+(`RAG_CONTEXTUAL_MODE=llm`) because they are short and arrive in volume; this
+keeps a feed sync from spending the free-tier model quota. Uploaded documents
+still get one context call per document.
 
 The scheduler is the supported ingestion path. n8n remains optional and is not
 the pilot path. With `SCHEDULER_RUN_ON_START=false`, omit `next_run_time`
