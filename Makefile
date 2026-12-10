@@ -1,4 +1,4 @@
-.PHONY: setup services-up services-down migrate seed api web dev demo test e2e lint typecheck fmt evals api-types mcp mcp-http mcp-risk mcp-risk-http mcp-evidence mcp-evidence-http mcp-warehouse mcp-warehouse-http mcp-fetch-smoke mcp-tunnel ollama-pull ollama-pull-all test-local-models scrape-bulletins docker check reset
+.PHONY: setup services-up services-down migrate seed api web dev demo test e2e lint typecheck fmt evals api-types mcp mcp-http mcp-risk mcp-risk-http mcp-evidence mcp-evidence-http mcp-warehouse mcp-warehouse-http mcp-fetch-smoke mcp-tunnel ollama-pull ollama-pull-all test-local-models test-llamacpp scrape-bulletins docker check reset
 
 setup:
 	pnpm install
@@ -106,6 +106,12 @@ ollama-pull-all:
 # benchmark log to docs/benchmarks/. Needs only python3.
 test-local-models:
 	python3 scripts/smoke_local_models.py --models "$(shell echo $(OLLAMA_SUITE) | tr ' ' ',')"
+
+# Smoke-test a running llama.cpp llama-server (OpenAI-compatible) the same way.
+LLAMACPP_URL ?= http://127.0.0.1:8080
+LLAMACPP_ALIAS ?= qwen2.5-3b-instruct
+test-llamacpp:
+	python3 scripts/smoke_local_models.py --runtime llamacpp --base-url $(LLAMACPP_URL) --models $(LLAMACPP_ALIAS)
 
 # Scrape regulatory circulars and compliance bulletins via the web scraper connector
 scrape-bulletins:

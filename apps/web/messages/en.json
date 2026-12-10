@@ -99,7 +99,8 @@
     "secureSession": "Encrypted session · role-based access",
     "configError": "Could not load the sign-in configuration. Check that the API is reachable.",
     "demoAccess": "Demo access",
-    "retry": "Retry"
+    "retry": "Retry",
+    "pageTitle": "Sign in"
   },
   "dashboard": {
     "greeting": "Good morning",
@@ -396,7 +397,12 @@
     "unauthorized": "Your session expired. Please sign in again.",
     "forbidden": "Your role does not have access to this action.",
     "notFound": "We could not find that record.",
-    "conflict": "That action conflicts with the current state."
+    "conflict": "That action conflicts with the current state.",
+    "pageNotFoundTitle": "This page does not exist",
+    "pageNotFoundBody": "The link may be old, or the page may have moved.",
+    "viewErrorTitle": "Could not load this view",
+    "retry": "Retry",
+    "backToDashboard": "Back to the dashboard"
   },
   "notifications": {
     "approvalNeeded": "approval needs your decision",
