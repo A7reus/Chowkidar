@@ -69,8 +69,8 @@ of what they added:
   honest result is no anomalies; the detectors are tested on synthetic series.
 - **RSS/Atom feeds are general newsrooms.** The seven government feeds are not
   curated compliance feeds, so many items are irrelevant and are left to triage.
-  The RSS source is not yet on the hosted pilot (the hosted database has 5
-  sources); it arrives with the next hosted reset.
+  The RSS source was added to the hosted pilot on 2026-12-12 with
+  `scripts/ensure_sources.py` and has not synced there yet.
 - **Document upload reads text only.** PDF (text layer only, no OCR), TXT,
   Markdown and HTML. Original files are not stored, long documents are
   truncated at `DOCUMENT_UPLOAD_MAX_CHARS`, and supplier linking is an exact
@@ -168,8 +168,10 @@ of what they added:
   Bangladesh Bank circulars and DHS/UFLPA entity names are real page reads.
   EUR-Lex is not: its page does not parse into bulletins, and before PR #22 the
   scraper's sample bulletins were stored as five `live` EUR-Lex signals on
-  2026-12-10. Those five hosted signals are sample content, not EU law, until
-  the hosted data is cleaned or reset. When a page cannot be
+  2026-12-10. On 2026-12-12 those five signals (and their evidence chunks)
+  were deleted from the hosted database in an audited maintenance step, after
+  a `pg_dump` backup, and the EUR-Lex source was marked `fixture_fallback`.
+  When a page cannot be
   read or parsed, the scraper returns built-in sample bulletins, which are
   labelled `fixture_fallback` (hybrid) or `live_failed` (live), never `live`
   (fixed in PR #22). The parsing is heuristic and depends on each portal's

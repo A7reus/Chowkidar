@@ -439,7 +439,7 @@ This is the short version. The detailed limitations are in `docs/LIMITATIONS.md`
 | FastAPI REST API + OpenAPI | Built | Yes |
 | Postgres + pgvector storage | Built | Yes |
 | LangGraph ingest → triage → extract → map → score → remediate → verify → conditional repair → persist | Built | Yes |
-| Source streams (Bangladesh Bank, EUR-Lex, UFLPA/DHS, GDELT, US Federal Register, RSS/Atom) | GDELT and US Federal Register have live API connectors; Bangladesh Bank, EUR-Lex and UFLPA are read by a DOM/Playwright web scraper whose sample fallback is labelled `fixture_fallback`, never `live`; an RSS/Atom connector reads seven government feeds (not yet on the hosted pilot, which has 5 sources). Seeded demo signals are fixture excerpts | Yes, with the live/fallback labels and the hosted source count disclosed |
+| Source streams (Bangladesh Bank, EUR-Lex, UFLPA/DHS, GDELT, US Federal Register, RSS/Atom) | GDELT and US Federal Register have live API connectors; Bangladesh Bank, EUR-Lex and UFLPA are read by a DOM/Playwright web scraper whose sample fallback is labelled `fixture_fallback`, never `live`; an RSS/Atom connector reads seven government feeds (added to the hosted pilot on 2026-12-12). Seeded demo signals are fixture excerpts | Yes, with the live/fallback labels and the hosted source count disclosed |
 | Document upload and supplier import | PDF (text layer)/TXT/MD/HTML upload becomes a signal with evidence; supplier CSV/XLSX import with dry run and per-row report; tested | Yes; no OCR, no DOCX |
 | Prioritized risk scoring + evidence citations | Built | Yes |
 | Human-in-the-loop approval with role checks | Built | Yes |

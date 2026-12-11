@@ -94,7 +94,7 @@ Primary demo streams:
 3. **UFLPA / DHS** — forced-labour entity and traceability signals. Web scraper (DOM) with labelled sample fallback.
 4. **GDELT** — global operational news for corroboration and supplier events. Live connector; rate-limited, hybrid fallback.
 5. **US Federal Register** — trade and supply-chain rules. Live connector.
-6. **Trade & labour feeds** (`trade_feeds`) — seven public UK/US/EU government RSS/Atom feeds, parsed with `defusedxml` (`apps/api/app/connectors/rss.py`). Seeded locally; not yet on the hosted pilot.
+6. **Trade & labour feeds** (`trade_feeds`) — seven public UK/US/EU government RSS/Atom feeds, parsed with `defusedxml` (`apps/api/app/connectors/rss.py`). Seeded locally; added to the hosted pilot on 2026-12-12 with `scripts/ensure_sources.py`.
 
 When a web-scraper page cannot be read or parsed, the connector returns built-in sample bulletins; since PR #22 such a batch is labelled `fixture_fallback`/`degraded` (hybrid) or `live_failed`/`error` (live), never `live`.
 
