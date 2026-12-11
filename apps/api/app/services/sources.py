@@ -28,6 +28,9 @@ SYSTEM_ACTOR = UserContext(
 )
 
 
+# Connector engines that mean "sample data", not a read of the live source.
+SAMPLE_ENGINES = frozenset({"sample_fallback", "fixture"})
+
 def _load_fixture() -> dict[str, Any]:
     with FIXTURE_PATH.open(encoding="utf-8") as handle:
         return json.load(handle)
@@ -277,6 +280,15 @@ async def sync_source(
                 live_signals, partial_failures = await connector.fetch_with_report(source)
             else:
                 live_signals = await connector.fetch(source)
+            if live_signals and all(
+                str(signal.metadata.get("engine", "")) in SAMPLE_ENGINES for signal in live_signals
+            ):
+                # The web scraper returns its built-in sample bulletins when the
+                # portal cannot be read. That is not a live sync: treat it like a
+                # connector failure so the run is labelled fallback (or failed).
+                raise ConnectorError(
+                    "Live source could not be read; the connector returned sample bulletins"
+                )
             signals_created = await _insert_live_signals(
                 session, source, live_signals, ingested_at=now
             )
