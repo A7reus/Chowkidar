@@ -52,6 +52,9 @@ After changing API response shapes, regenerate web types with `make api-types`.
 - Never run the seed against `PRODUCTION_DATABASE_URL`: it truncates `users` and
   breaks Supabase logins. Use `apps/api/scripts/reset_hosted.py` (dry run by
   default) after taking a `pg_dump` into `docs/private/backups/`.
+- To add a source that was added to the fixture after the hosted seed, use
+  `apps/api/scripts/ensure_sources.py`: it only inserts missing sources (audited),
+  dry run by default.
 - Render's edge rate-limits bursts from one IP (HTTP 429 "Just a moment…");
   pace scripted requests.
 - The Gemini free tier allows about 20 requests per model per day; use local
