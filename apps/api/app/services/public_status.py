@@ -61,7 +61,7 @@ def _modes() -> PublicModes:
         demo_mode=settings.demo_enabled,
         llm_mode=settings.llm_mode,
         llm_live_ready=settings.llm_live_ready,
-        llm_local_enabled=settings.ollama_enabled,
+        llm_local_enabled=settings.local_runtime_enabled,
         data_mode=settings.data_mode,
         embedding_mode=settings.embedding_mode,
         rag_contextual_mode=settings.rag_contextual_mode,

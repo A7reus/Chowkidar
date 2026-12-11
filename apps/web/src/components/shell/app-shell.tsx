@@ -49,6 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const t = useTranslations("nav");
   const common = useTranslations("common");
   const docs = useTranslations("docsLink");
+  const shell = useTranslations("shell");
   const pathname = usePathname();
   const router = useRouter();
   const token = useAuthStore((state) => state.token);
@@ -167,14 +168,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div>
             <p className="font-display text-[15px] font-semibold tracking-tight text-white">Chowkidar</p>
-            <p className="text-[9px] uppercase tracking-[0.18em] text-muted-2">See the risk · approve the fix</p>
+            <p className="text-[9px] uppercase tracking-[0.18em] text-muted-2">{shell("tagline")}</p>
           </div>
         </Link>
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
           className="rounded-md p-1 text-muted hover:bg-white/[0.05] hover:text-white lg:hidden"
-          aria-label="Close navigation"
+          aria-label={shell("closeNav")}
         >
           <X className="size-4" />
         </button>
@@ -256,7 +257,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mb-3 flex items-center justify-between rounded-lg border border-border-soft bg-white/[0.015] px-2.5 py-2">
           <div className="flex items-center gap-1.5 text-[9px] uppercase tracking-wider text-muted-2">
             <Sparkles className="size-3 text-accent/70" />
-            Agent ready
+            {shell("agentMode")}
           </div>
           <span className="font-mono text-[9px] text-muted-2">{llmMode}</span>
         </div>
@@ -268,7 +269,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             rel="noreferrer"
             className="flex items-center gap-1 text-[10px] text-muted transition-colors hover:text-accent"
           >
-            API docs
+            {shell("apiDocs")}
             <ArrowUpRight className="size-3" />
           </a>
         </div>
@@ -287,7 +288,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           type="button"
           className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden"
           onClick={() => setMobileOpen(false)}
-          aria-label="Close navigation overlay"
+          aria-label={shell("closeNavOverlay")}
         />
       ) : null}
       {sidebar}
@@ -299,7 +300,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             size="icon"
             className="lg:hidden"
             onClick={() => setMobileOpen(true)}
-            aria-label="Open navigation"
+            aria-label={shell("openNav")}
           >
             <Menu />
           </Button>
@@ -316,9 +317,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               ref={searchRef}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search risks, signals, evidence…"
+              placeholder={shell("searchPlaceholder")}
               className="h-8.5 border-border-soft bg-white/[0.025] pl-8 pr-14 text-xs focus:bg-white/[0.04]"
-              aria-label="Global search"
+              aria-label={shell("globalSearch")}
             />
             <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-border bg-white/[0.03] px-1.5 py-0.5 font-mono text-[9px] text-muted-2 sm:block">
               ⌘K
@@ -334,7 +335,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link
             href="/approvals"
             className="relative flex size-8.5 items-center justify-center rounded-lg border border-transparent text-muted transition-colors hover:border-border hover:bg-white/[0.03] hover:text-white"
-            aria-label="Pending approvals"
+            aria-label={shell("pendingApprovals")}
           >
             <Bell className="size-4" />
             {pending.data?.count ? (
@@ -352,12 +353,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
 
         <footer className="mx-auto flex w-full max-w-[1600px] flex-col gap-1 border-t border-border-soft px-4 py-4 text-[10px] text-muted-2 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <span>Chowkidar · Compliance risk intelligence for export supply chains.</span>
+          <span>{shell("footerTagline")}</span>
           <span className="flex items-center gap-1.5">
             <span className="size-1 rounded-full bg-teal-400" />
             {isDemo
-              ? "Demo workspace · fictional data · not legal advice"
-              : "Pilot workspace · synthetic pilot data · not legal advice"}
+              ? shell("footerDemo")
+              : shell("footerPilot")}
           </span>
         </footer>
       </div>

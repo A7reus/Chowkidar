@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
@@ -8,6 +9,7 @@ import httpx
 import pytest
 import respx
 from app.connectors import get_connector, live_connector_keys
+from app.connectors.base import ConnectorSignal
 from app.connectors.web_scraper import (
     SAMPLE_BULLETINS_HTML,
     WebScraperConnector,
@@ -161,3 +163,80 @@ async def test_fetch_playwright_engine_fallback_on_error() -> None:
         )
         signals = await connector.fetch(source)
         assert len(signals) == 5
+
+
+def _scraper_source() -> SimpleNamespace:
+    return SimpleNamespace(
+        id="00000000-0000-0000-0000-0000000000bb", name="Bangladesh Bank", stream_key="bd_bank",
+        connector_key="web_scraper", connector_config={"engine": "dom", "sample_fallback": True},
+        jurisdiction="BD", source_type="regulatory", url="https://www.bb.org.bd/",
+        cadence="daily", status="healthy", last_sync_mode=None, last_signal_count=0,
+        last_synced_at=None, last_error=None,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC), updated_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+
+
+def _signal(engine: str) -> ConnectorSignal:
+    return ConnectorSignal(
+        external_id=f"bb-{engine}", title="Circular", summary="s", raw_text="t",
+        url="https://www.bb.org.bd/c", jurisdiction="BD", signal_type="regulatory",
+        severity="medium", published_at=datetime(2026, 1, 1, tzinfo=UTC),
+        metadata={"engine": engine},
+    )
+
+
+async def _sync_with(monkeypatch: pytest.MonkeyPatch, data_mode: str, engine: str):
+    from app.core.auth import DEMO_USERS, Role
+    from app.core.config import get_settings
+    from app.services import sources as sources_service
+
+    async def fake_fetch(self, source, *, client=None):
+        return [_signal(engine)]
+
+    async def fake_insert(*_args, **_kwargs) -> int:
+        return 1
+
+    async def fake_replay(*_args, **_kwargs) -> int:
+        return 2
+
+    async def fake_audit(_session, **_kwargs) -> None:
+        return None
+
+    class Session:
+        async def flush(self) -> None:
+            return None
+
+    monkeypatch.setattr(get_settings(), "data_mode", data_mode)
+    monkeypatch.setattr(WebScraperConnector, "fetch", fake_fetch)
+    monkeypatch.setattr(sources_service, "_insert_live_signals", fake_insert)
+    monkeypatch.setattr(sources_service, "_replay_fixture", fake_replay)
+    monkeypatch.setattr(sources_service, "record_audit", fake_audit)
+    source = _scraper_source()
+    result = await sources_service.sync_source(Session(), source, DEMO_USERS[Role.ADMIN])  # type: ignore[arg-type]
+    return result, source
+
+
+@pytest.mark.asyncio
+async def test_sync_never_reports_scraper_sample_bulletins_as_live(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    result, source = await _sync_with(monkeypatch, "hybrid", "sample_fallback")
+    assert result.mode == "fixture_fallback"
+    assert source.status == "degraded"
+    assert "sample bulletins" in (source.last_error or "")
+
+
+@pytest.mark.asyncio
+async def test_sync_in_strict_live_mode_fails_on_scraper_sample_bulletins(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    result, source = await _sync_with(monkeypatch, "live", "sample_fallback")
+    assert result.mode == "live_failed"
+    assert source.status == "error"
+
+
+@pytest.mark.asyncio
+async def test_sync_reports_a_real_scrape_as_live(monkeypatch: pytest.MonkeyPatch) -> None:
+    result, source = await _sync_with(monkeypatch, "hybrid", "dom")
+    assert result.mode == "live"
+    assert source.status == "healthy"

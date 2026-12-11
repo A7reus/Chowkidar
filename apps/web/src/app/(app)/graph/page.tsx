@@ -36,14 +36,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { useGraph } from "@/lib/api/hooks";
 import type { GraphData } from "@/lib/api/types";
-import { cn, titleCase } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 const kindMeta = {
-  company: { icon: Building2, label: "Company", color: "#2dd4bf", className: "text-teal-300" },
-  supplier: { icon: Factory, label: "Supplier", color: "#64748b", className: "text-slate-300" },
-  risk: { icon: ShieldAlert, label: "Risk", color: "#fb7185", className: "text-rose-300" },
-  obligation: { icon: Scale, label: "Obligation", color: "#38bdf8", className: "text-sky-300" },
-  policy: { icon: FileText, label: "Policy", color: "#a78bfa", className: "text-violet-300" },
+  company: { icon: Building2, color: "#2dd4bf", className: "text-teal-300" },
+  supplier: { icon: Factory, color: "#64748b", className: "text-slate-300" },
+  risk: { icon: ShieldAlert, color: "#fb7185", className: "text-rose-300" },
+  obligation: { icon: Scale, color: "#38bdf8", className: "text-sky-300" },
+  policy: { icon: FileText, color: "#a78bfa", className: "text-violet-300" },
 } as const;
 
 const columnX: Record<keyof typeof kindMeta, number> = {
@@ -132,10 +132,8 @@ function NodeInspector({
           <Waypoints className="size-4" />
         </div>
         <div>
-          <p className="font-display text-sm font-semibold text-slate-100">Select a node</p>
-          <p className="mt-1 text-[10px] leading-relaxed text-muted">
-            Click any node in the graph to inspect its relationships and open the linked record.
-          </p>
+          <p className="font-display text-sm font-semibold text-slate-100">{t("selectTitle")}</p>
+          <p className="mt-1 text-[10px] leading-relaxed text-muted">{t("selectBody")}</p>
         </div>
       </div>
     );
@@ -155,7 +153,7 @@ function NodeInspector({
             </div>
             <div className="min-w-0">
               <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-2">
-                {meta.label} · node inspector
+                {t("inspectorEyebrow", { kind: t(selected.kind) })}
               </p>
               <h2 className="mt-1 font-display text-[15px] font-semibold leading-snug text-slate-100">
                 {selected.label}
@@ -167,14 +165,14 @@ function NodeInspector({
           {selected.priority ? (
             <div className="mt-3 flex items-center gap-2">
               <PriorityBadge priority={selected.priority} />
-              <span className="text-[9px] text-muted-2">prioritized risk</span>
+              <span className="text-[9px] text-muted-2">{t("prioritizedRisk")}</span>
             </div>
           ) : null}
 
           {riskId ? (
             <Button asChild className="mt-4 w-full" size="sm">
               <Link href={`/risks/${riskId}`}>
-                Open risk detail
+                {t("openRisk")}
                 <ArrowUpRight />
               </Link>
             </Button>
@@ -191,7 +189,7 @@ function NodeInspector({
         <div className="min-w-0">
           <div className="flex items-center justify-between">
             <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-2">
-              Connections
+              {t("connections")}
             </p>
             <span className="rounded border border-border bg-white/[0.02] px-1.5 py-0.5 font-mono text-[8px] text-muted-2">
               {connections.length}
@@ -199,7 +197,7 @@ function NodeInspector({
           </div>
           <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
             {connections.length === 0 ? (
-              <p className="text-[10px] text-muted-2">No graph connections.</p>
+              <p className="text-[10px] text-muted-2">{t("noConnections")}</p>
             ) : (
               connections.slice(0, 12).map((edge) => {
                 const otherId = edge.source === selected.id ? edge.target : edge.source;
@@ -232,6 +230,7 @@ function NodeInspector({
 
 export default function GraphPage() {
   const t = useTranslations("graph");
+  const nav = useTranslations("nav");
   const graph = useGraph();
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
 
@@ -267,17 +266,17 @@ export default function GraphPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Intelligence · Relationships" title={t("title")} description={t("subtitle")}>
+      <PageHeader eyebrow={`${nav("intelligence")} · ${t("eyebrow")}`} title={t("title")} description={t("subtitle")}>
         <Button variant="secondary" asChild>
           <Link href="/search">
             <Search />
-            Evidence search
+            {nav("search")}
           </Link>
         </Button>
         <Button asChild>
           <Link href="/risks">
             <ShieldAlert />
-            Risk register
+            {nav("risks")}
           </Link>
         </Button>
       </PageHeader>
@@ -292,7 +291,7 @@ export default function GraphPage() {
               className="flex items-center gap-1.5 rounded-lg border border-border bg-white/[0.02] px-2.5 py-1 text-[10px] text-muted"
             >
               <Icon className={cn("size-3", meta.className)} />
-              {meta.label}
+              {t(kind)}
               <span className="font-mono text-[9px] text-muted-2">{counts[kind] ?? 0}</span>
             </span>
           );
@@ -342,13 +341,12 @@ export default function GraphPage() {
         </span>
         {sourceText}
         <span className="ml-auto flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-rose-400" /> animated edges connect risks
+          <span className="size-1.5 rounded-full bg-rose-400" /> {t("riskEdges")}
         </span>
       </div>
       <p className="px-1 text-[10px] leading-relaxed text-muted-2">{t("hostedNote")}</p>
       <p className="px-1 text-[10px] leading-relaxed text-muted-2">
-        Graph relationships are derived from the same risk register used for the audit pack. A
-        relationship is a prompt for review, not a legal conclusion. {titleCase("not legal advice")}.
+        {t("relationshipsNote")}
       </p>
     </div>
   );

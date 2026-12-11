@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   cn,
   formatDate,
+  formatRelative,
   formatNumber,
   formatPercent,
   humanizeAction,
@@ -22,6 +23,12 @@ describe("ui formatting helpers", () => {
     expect(formatDate("2026-10-23T10:00:00Z", "dd MMM yyyy")).toBe("23 Oct 2026");
     expect(formatDate(null)).toBe("—");
     expect(formatDate("not-a-date")).toBe("—");
+  });
+
+  it("formats dates in Bengali when the bn locale is active", () => {
+    expect(formatDate("2026-10-23T10:00:00Z", "dd MMMM yyyy", "bn")).toBe("23 অক্টোবর 2026");
+    expect(formatRelative(new Date(Date.now() - 3 * 86_400_000), "bn")).toContain("আগে");
+    expect(formatRelative(new Date(Date.now() - 3 * 86_400_000), "en")).toBe("3 days ago");
   });
 
   it("humanizes snake, kebab, and action identifiers", () => {

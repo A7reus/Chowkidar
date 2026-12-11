@@ -46,6 +46,7 @@ import { formatDate, formatPercent } from "@/lib/utils";
 export default function DashboardPage() {
   const t = useTranslations("dashboard");
   const common = useTranslations("common");
+  const nav = useTranslations("nav");
   const user = useAuthStore((state) => state.user);
   const { canAnalyze } = usePermissions();
   const dashboard = useDashboard();
@@ -82,7 +83,7 @@ export default function DashboardPage() {
 
   const summary = dashboard.data;
   const latestRun = runs.data?.[0];
-  const firstName = user?.name?.split(" ")[0] ?? "there";
+  const firstName = user?.name?.split(" ")[0] ?? t("there");
   const company = meta.data?.company.name ?? summary.company_name;
 
   const run = (mode: "mock" | "live") => {
@@ -96,14 +97,14 @@ export default function DashboardPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow={`Overview · ${company}`}
+        eyebrow={`${nav("overview")} · ${company}`}
         title={`${t("greeting")}, ${firstName}.`}
         description={t("subtitle")}
       >
         <Button variant="secondary" asChild>
           <Link href="/reports">
             <FileText />
-            Reports
+            {nav("reports")}
           </Link>
         </Button>
         <DropdownMenu>
@@ -113,8 +114,8 @@ export default function DashboardPage() {
               disabled={!canAnalyze || livePipeline.running}
               title={
                 canAnalyze
-                  ? "Run the risk pipeline"
-                  : "Analyst or admin access required"
+                  ? t("runPipelineTitle")
+                  : common("analystRequired")
               }
             >
               <Sparkles />
@@ -123,7 +124,7 @@ export default function DashboardPage() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Agent execution</DropdownMenuLabel>
+            <DropdownMenuLabel>{t("agentExecution")}</DropdownMenuLabel>
             <DropdownMenuItem onSelect={() => run("mock")} disabled={!canAnalyze}>
               <Sparkles />
               {t("runMock")}
@@ -134,8 +135,7 @@ export default function DashboardPage() {
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <div className="px-2 py-1.5 text-[10px] leading-relaxed text-muted-2">
-              Live mode requires Gemini/Groq provider keys. Mock mode is deterministic and
-              instant.
+              {t("liveModeHint")}
             </div>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -145,7 +145,7 @@ export default function DashboardPage() {
         <StatCard
           label={t("openRisks")}
           value={summary.open_risks}
-          hint={`${summary.total_risks} total · ${summary.critical_risks} critical`}
+          hint={t("hintTotals", { total: summary.total_risks, critical: summary.critical_risks })}
           icon={ShieldAlert}
           tone="sky"
           trend={summary.trend.map((point) => point.open)}
@@ -153,7 +153,7 @@ export default function DashboardPage() {
         <StatCard
           label={t("critical")}
           value={summary.critical_risks}
-          hint={`${summary.high_risks} high priority`}
+          hint={t("hintHigh", { count: summary.high_risks })}
           icon={ShieldAlert}
           tone="rose"
           trend={summary.trend.map((point) => point.high)}
@@ -161,14 +161,14 @@ export default function DashboardPage() {
         <StatCard
           label={t("pendingApprovals")}
           value={summary.pending_approvals}
-          hint="Human decision required"
+          hint={t("hintApprovals")}
           icon={ListChecks}
           tone="amber"
         />
         <StatCard
           label={t("verifiedEvidence")}
           value={formatPercent(summary.verified_evidence_rate, 0)}
-          hint="Evidence-linked risk records"
+          hint={t("hintEvidence")}
           icon={ShieldCheck}
           tone="teal"
         />
@@ -195,11 +195,11 @@ export default function DashboardPage() {
             <div className="flex items-center gap-4 text-[10px] text-muted">
               <span className="flex items-center gap-1.5">
                 <span className="size-1.5 rounded-full bg-teal-400" />
-                Open
+                {t("legendOpen")}
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="size-1.5 rounded-full bg-rose-400" />
-                High + critical
+                {t("legendHighCritical")}
               </span>
               <span className="hidden items-center gap-1.5 text-muted-2 sm:flex">
                 {formatDate(new Date(), "dd MMM yyyy")}
