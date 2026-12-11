@@ -12,7 +12,7 @@ Chowkidar watches regulatory, sanctions and news streams. It keeps only the sign
 | **Live pilot** | <https://ch0wkidar.netlify.app/> (Supabase email/password; fallback <https://chowkidar-wheat.vercel.app/>) |
 | **Public docs** | <https://ch0wkidar.netlify.app/docs> (no login; live status from `GET /api/v1/public/status`) |
 | **API** | <https://chowkidar-api.onrender.com/docs> · [`/healthz`](https://chowkidar-api.onrender.com/healthz) |
-| **Video** | [2:45 captioned walkthrough](docs/assets/demo-walkthrough.mp4) |
+| **Video** | [2:41 captioned finals walkthrough](docs/assets/demo-walkthrough.mp4) |
 
 > Chowkidar provides compliance risk intelligence, not legal advice. Every finding is a reviewable signal, not a legal determination, and a named human approves every material action.
 

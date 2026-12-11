@@ -85,7 +85,7 @@
 - **P0-5 — design artifact**
   - `docs/DESIGN.md` contains the design principles, information architecture, user flows, screen wireframes, design tokens, component inventory, accessibility notes, and the evidence/approval interaction model.
   - The public link is the GitHub-rendered file: `https://github.com/A7reus/Chowkidar/blob/main/docs/DESIGN.md` (verified `200` on 2026-10-26). No Figma account was created; this document is the design artifact substitute.
-  - Team size, member names, team lead, NRB status, and female-member status are intentionally left blank by the user's 2026-10-26 decision; no diversity bonus is claimed. A 2:45 captioned local walkthrough exists at `docs/assets/demo-walkthrough.mp4`; the YouTube upload is pending and the form still uses a placeholder.
+  - Team size, member names, team lead, NRB status, and female-member status are intentionally left blank by the user's 2026-10-26 decision; no diversity bonus is claimed. A 2:41 captioned local walkthrough exists at `docs/assets/demo-walkthrough.mp4`; the YouTube upload is pending and the form still uses a placeholder.
 
 ---
 
@@ -277,7 +277,7 @@ Current hosted state (2026-10-27): `llm_mode=hybrid`, `llm_live_ready=true`, `da
 | Public design link | `docs/DESIGN.md` is public at the GitHub URL (verified 2026-10-26). A Figma file would need a user account. | User/operator | `resolved` — substitute live |
 | Gemini/Groq keys available on Render | Real LLM inference on hosted service; `llm_live_ready=true` and a hosted `mode=live` pipeline run with a model-generated rationale were verified on 2026-10-27. | User/operator | `resolved` — keys set on Render and verified; fallback remains available |
 | Observe one scheduled ingestion cycle | Confirms the APScheduler path fires on Render, not just that it is running | Operator | `resolved` — first cycle observed on 2026-10-26 at revision `d1f285f50e67`: GDELT `09:29:36Z` (`fixture_fallback`, 0 new), Federal Register `09:30:00Z` (`live`, 0 new due to dedupe), next run `10:29:36Z`. Render Free spin-down still pauses the scheduler; production needs an always-on instance or external scheduler |
-| Video owner and recording | Official form requires a YouTube URL | User | `in_progress` — 2:45 captioned local recording ready; YouTube upload and URL still pending; form placeholder retained |
+| Video owner and recording | Official form requires a YouTube URL | User | `in_progress` — 2:41 captioned local recording ready; YouTube upload and URL still pending; form placeholder retained |
 | Supabase database password rotation | Security hygiene; requires updating Render `DATABASE_URL` | User/operator | `accepted` — zero-real-user pilot; rotate before real users; not a submission blocker |
 | PR #1 closed unmerged | The selected parts were adapted manually; the branch was `CONFLICTING`/`DIRTY` and was closed on 2026-10-27 after the credit comment; attribution is recorded in `CREDITS.md` | User/maintainer | `resolved` — credited and closed; do not claim the PR was merged |
 | Local model/tunnel verification | Default `qwen2.5:7b` was not pulled; the Cloudflare quick tunnel was verified once on 2026-10-31 but is ephemeral and closed | Operator | `accepted` — do not claim 7B quality or a persistent public MCP endpoint; tunneling may be described as a one-time local verification |

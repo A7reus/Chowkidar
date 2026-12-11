@@ -151,7 +151,7 @@ of what they added:
 - **The Supabase database password is still weak.** This is accepted for the
   zero-real-user pilot and is not treated as a submission blocker; rotate it
   before any real-user or multi-tenant deployment.
-- **No YouTube video or completed submission form** exists yet. A 2:45 captioned
+- **No YouTube video or completed submission form** exists yet. A 2:41 captioned
   local walkthrough exists at
   [`assets/demo-walkthrough.mp4`](assets/demo-walkthrough.mp4); it is a local
   deterministic demo, not a hosted recording, and the YouTube upload is pending.
