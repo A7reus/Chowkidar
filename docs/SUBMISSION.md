@@ -72,7 +72,7 @@ the form.
 - **API URL:** <https://chowkidar-api.onrender.com/>
 - **Hosted access:** Supabase accounts use the emails `admin@chowkidar.app`, `analyst@chowkidar.app`, `approver@chowkidar.app`, and `viewer@chowkidar.app`. Passwords are held in the private, gitignored access note and must be supplied to judges only through the form's private access field or another controlled channel.
 - **Production status:** live and verified as a production pilot. Netlify browser QA passed 2/2 at the previously verified revision `2bfaed71372c`: `/healthz` reports `auth_mode=supabase`, `demo_mode=false`, `database=ok`; admin and viewer flows passed; PDF generation/download matched SHA-256; reports use Postgres; viewer role restrictions returned `403`; and both web origins pass CORS preflight. This is a single-workspace pilot, not commercial SaaS readiness. **Render runs the hybrid environment; the hosted health check on 2026-10-27 reported the PR #1 feature deploy revision `322bc2456868` (`status=ok`, `database=ok`, `auth_mode=supabase`, `demo_mode=false`, `data_mode=hybrid`, `llm_mode=hybrid`, `llm_live_ready=true`, `scheduler_running=true`, `scheduler_next_run_at=2026-10-27T14:24:07Z`); later docs-only pushes may advance the reported revision without runtime change. This revision deploys the PR #1 adaptation; `/api/v1/meta` exposes `llm_local_enabled=false`, `llm_prefer_local=false`, and `llm_local_only=false`. Existing hosted evidence was not reseeded; no local model or MCP HTTP endpoint is hosted. The first scheduled cycle fired: GDELT `09:29:36Z` (`fixture_fallback`, 0 new) and Federal Register `09:30:00Z` (`live`, 0 new due to dedupe). Federal Register live sync, dedupe, GDELT fallback, and hosted pipeline runs are verified. Hosted live LLM inference is verified: a `mode=live` run produced a model-generated rationale with confidence `0.96`, 0 errors, and 1 verified risk; deterministic fallback remains available. On 2026-10-31, CI passed for `2e95cd2`, and Render auto-deployed revision `2e95cd283d46`; `/healthz` still reports `status=ok`, `database=ok`, `auth_mode=supabase`, `data_mode=hybrid`, `llm_live_ready=true`, and `scheduler_running=true`. This revision adds the authenticated risk-lineage endpoint and risk-detail panel; existing hosted evidence was not reseeded. On 2026-12-11 Render ran revision `b5f5870` (PRs #7–#23); `GET /api/v1/public/status` returned `200`, the public `/docs` page returned `200` in English and Bengali with no console errors, and `make preflight ARGS="--expect-risks 8"` reported 25 passed, 1 warning (the Vercel fallback URL timed out) and 0 failed. `INTERNAL_API_KEY`, `WEBHOOK_URLS` and `MCP_FETCH_ENABLED` are not set on Render, so internal automation routes return 404 and webhooks and Fetch enrichment are off there.**
-- **Video URL:** `[PLACEHOLDER — recording ready locally; YouTube upload pending]` — a 2:45 captioned recording exists at [`docs/assets/demo-walkthrough.mp4`](assets/demo-walkthrough.mp4). The official form still needs a YouTube URL; no YouTube upload is claimed. See [`DEMO_VIDEO.md`](DEMO_VIDEO.md).
+- **Video URL:** `[PLACEHOLDER — recording ready locally; YouTube upload pending]` — a 2:41 captioned recording exists at [`docs/assets/demo-walkthrough.mp4`](assets/demo-walkthrough.mp4). The official form still needs a YouTube URL; no YouTube upload is claimed. See [`DEMO_VIDEO.md`](DEMO_VIDEO.md).
 
 > The official form and MCP knowledge base both reward a public live demo and a 2–3 minute video. A local-only demo is not enough for maximum preliminary score. See [`COMPETITION_CONTEXT.md`](COMPETITION_CONTEXT.md) for the captured form, scoring signals, and the authoritative domain list.
 
@@ -204,7 +204,7 @@ Pilot with an RMG exporter and a compliance reviewer; monitor hosted provider re
 - Live pipeline progress (SSE) uses an in-process event bus and is correct only with a single API instance.
 - Golden set is small and synthetic (13 cases, `golden-set-v2`). No real exporter data or accuracy benchmark. No customer interviews, LOIs, design partners, or revenue; the validation evidence log is at zero.
 - No legal/compliance advisor reviewed the content. No legal advice is provided; every finding is a reviewable signal.
-- A 2:45 captioned screen recording exists at [`docs/assets/demo-walkthrough.mp4`](assets/demo-walkthrough.mp4), but it has not been uploaded to YouTube. The form uses a clearly marked placeholder until a YouTube URL exists. The recording is a local deterministic demo, not the hosted Supabase deployment. The design artifact is [`DESIGN.md`](DESIGN.md), not a Figma file.
+- A 2:41 captioned screen recording exists at [`docs/assets/demo-walkthrough.mp4`](assets/demo-walkthrough.mp4), but it has not been uploaded to YouTube. The form uses a clearly marked placeholder until a YouTube URL exists. The recording is a local deterministic demo, not the hosted Supabase deployment. The design artifact is [`DESIGN.md`](DESIGN.md), not a Figma file.
 - Team-diversity facts are intentionally left blank by the user's decision. The team name `JU_StackMind` is the only confirmed team value; no diversity bonus is claimed.
 - The official form has not been filled or submitted in this environment, and the portal session is not available here. The user approved filling it with placeholders for unknown or unfinished data on 2026-10-26; submission still requires separate explicit approval.
 
@@ -291,7 +291,7 @@ session is not available in this environment.
 | Elevator Pitch | Chowkidar is an agentic compliance risk sentinel for export supply chains: it monitors regulatory and supplier-risk streams, maps them to obligations, and turns them into evidence-backed remediation that a human approves. |
 | Domain | `JusticeSphere AI` |
 | Challenge | `Risk Sentinel` |
-| YouTube Video | `[PLACEHOLDER — 2:45 recording ready locally; YouTube upload pending]` |
+| YouTube Video | `[PLACEHOLDER — 2:41 recording ready locally; YouTube upload pending]` |
 | GitHub Repository | `https://github.com/A7reus/Chowkidar` |
 | Live Demo URL | `https://ch0wkidar.netlify.app/` |
 | Secondary Live URL | `https://chowkidar-wheat.vercel.app/` (Vercel DNS varies on some networks) |
@@ -365,7 +365,7 @@ OpenCode (AI coding agent), Python 3.14 with `uv`, FastAPI, SQLAlchemy 2, Alembi
 
 - **Team size, member names/roles, team lead, NRB status, female-member status:**
   leave blank or use "prefer not to say." The user chose this on 2026-10-26.
-- **YouTube URL:** the 2:45 recording is ready locally, but leave the
+- **YouTube URL:** the 2:41 recording is ready locally, but leave the
   placeholder until it is uploaded to YouTube and the URL resolves. Do not link
   the local MP4 as if it were a YouTube upload, and do not link an unrelated
   video. Upload metadata is in [`DEMO_VIDEO.md`](DEMO_VIDEO.md).
@@ -411,7 +411,7 @@ Library tabs unlock.
 
 ### 10.6 Video upload package
 
-The 2:45 captioned walkthrough is ready at
+The 2:41 captioned walkthrough is ready at
 [`docs/assets/demo-walkthrough.mp4`](assets/demo-walkthrough.mp4), with a
 1280×720 thumbnail at
 [`docs/assets/demo-walkthrough-thumbnail.png`](assets/demo-walkthrough-thumbnail.png).
