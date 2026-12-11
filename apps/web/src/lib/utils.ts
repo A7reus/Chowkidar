@@ -1,16 +1,32 @@
 import { clsx, type ClassValue } from "clsx";
-import { format, formatDistanceToNow, parseISO } from "date-fns";
+import { format, formatDistanceToNow, type Locale, parseISO } from "date-fns";
+import { bn } from "date-fns/locale/bn";
 import { twMerge } from "tailwind-merge";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatDate(value: string | Date | null | undefined, pattern = "dd MMM yyyy") {
+/**
+ * The date-fns locale for the active UI language. Switching language reloads the
+ * page (see LanguageToggle), so `<html lang>` is fixed for the page's lifetime.
+ * Dates are rendered client-side from fetched data; on the server this falls
+ * back to English. Pass `locale` explicitly to override.
+ */
+function dateLocale(locale?: string): Locale | undefined {
+  const lang = locale ?? (typeof document === "undefined" ? "en" : document.documentElement.lang);
+  return lang === "bn" ? bn : undefined;
+}
+
+export function formatDate(
+  value: string | Date | null | undefined,
+  pattern = "dd MMM yyyy",
+  locale?: string,
+) {
   if (!value) return "—";
   try {
     const date = typeof value === "string" ? parseISO(value) : value;
-    return format(date, pattern);
+    return format(date, pattern, { locale: dateLocale(locale) });
   } catch {
     return "—";
   }
@@ -20,11 +36,11 @@ export function formatDateTime(value: string | Date | null | undefined) {
   return formatDate(value, "dd MMM yyyy, HH:mm");
 }
 
-export function formatRelative(value: string | Date | null | undefined) {
+export function formatRelative(value: string | Date | null | undefined, locale?: string) {
   if (!value) return "—";
   try {
     const date = typeof value === "string" ? parseISO(value) : value;
-    return formatDistanceToNow(date, { addSuffix: true });
+    return formatDistanceToNow(date, { addSuffix: true, locale: dateLocale(locale) });
   } catch {
     return "—";
   }
