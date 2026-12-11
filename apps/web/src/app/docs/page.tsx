@@ -85,9 +85,11 @@ const STACK_ROWS = [
   "local",
   "rag",
   "embeddings",
+  "graph",
   "mcpBuilt",
   "mcpUsed",
   "data",
+  "automation",
 ] as const;
 
 const GUARDRAILS = ["verbatim", "legal", "injection", "pii", "roles", "uncertainty", "search"] as const;
@@ -233,7 +235,7 @@ export default async function DocsPage() {
           <dl className="mt-8 grid grid-cols-2 gap-2 lg:grid-cols-4">
             {[
               { value: "9", label: t("heroFacts.pipeline") },
-              { value: "5", label: t("heroFacts.streams") },
+              { value: "6", label: t("heroFacts.streams") },
               { value: "13/13", label: t("heroFacts.evals") },
               { value: "4", label: t("heroFacts.roles") },
             ].map((fact) => (

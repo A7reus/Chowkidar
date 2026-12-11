@@ -1068,7 +1068,7 @@
     "disclaimer": "Compliance risk intelligence, not legal advice. Every finding is a reviewable signal, not a legal determination.",
     "heroFacts": {
       "pipeline": "LangGraph nodes, one bounded repair loop",
-      "streams": "monitored streams, 2 of them live APIs",
+      "streams": "monitored streams with live connectors, plus document uploads",
       "evals": "golden cases passing 5 metric gates",
       "roles": "roles; only approvers and admins can approve"
     },
@@ -1101,7 +1101,7 @@
       "title": "From signal to approved action, with the evidence attached",
       "body": "The pilot follows Padma Apparel Ltd., a fictional garment exporter in Gazipur selling to an EU buyer and a US buyer under a CSDDD and UFLPA scenario.",
       "steps": {
-        "watch": "Watch five streams: EUR-Lex, DHS UFLPA, Bangladesh Bank, the live US Federal Register API and live GDELT, plus a scraper for regulator notice boards.",
+        "watch": "Watch six streams: Bangladesh Bank, EUR-Lex and DHS UFLPA through a web-scraper connector, the live US Federal Register API, live GDELT news and seven government RSS/Atom feeds, plus uploaded documents and supplier lists.",
         "triage": "Triage each new signal against the company profile, and set aside off-profile documents with stated reasons.",
         "score": "Extract, map and score each relevant signal into a cited obligation and risk, using a transparent formula.",
         "verify": "Check that every quote appears verbatim in its source, with one bounded evidence-repair loop.",
@@ -1243,7 +1243,7 @@
       "approval": "Human approval",
       "audit": "Hash-chained audit",
       "reports": "Reports",
-      "surfaces": "Next.js console · REST/OpenAPI · 2 read-only MCP servers · DuckDB warehouse",
+      "surfaces": "Next.js console · REST/OpenAPI · 3 read-only MCP servers · DuckDB warehouse · signed webhooks",
       "hosting": "Hosting: Render (API, Docker), Netlify (web), Supabase (Postgres and Auth). Web: Next.js App Router, TypeScript, Tailwind, TanStack Query; English and Bengali. API: FastAPI, SQLAlchemy 2, Alembic."
     },
     "stack": {
@@ -1265,8 +1265,8 @@
         },
         "local": {
           "layer": "Local LLMs",
-          "what": "Ollama suite (qwen2.5:3b, llama3.2:3b, deepseek-r1:1.5b, gemma2:2b) routed by role; LLM_LOCAL_ONLY mode",
-          "state": "Benchmarked 4 of 4 locally; not hosted"
+          "what": "Ollama suite (qwen2.5:3b, llama3.2:3b, deepseek-r1:1.5b, gemma2:2b) routed by role, and llama.cpp llama-server as a second runtime; LLM_LOCAL_ONLY mode",
+          "state": "Ollama: 4 of 4 benchmarked locally. llama.cpp: routing tested, not benchmarked. Not hosted"
         },
         "rag": {
           "layer": "Retrieval",
@@ -1280,8 +1280,8 @@
         },
         "mcpBuilt": {
           "layer": "MCP built",
-          "what": "chowkidar-risk and chowkidar-evidence servers, 5 read-only tools each, over stdio or token-protected Streamable HTTP/SSE",
-          "state": "Built; not exposed on the hosted pilot"
+          "what": "chowkidar-risk and chowkidar-evidence (5 read-only tools each) and chowkidar-warehouse (6 DuckDB analytics tools), over stdio or token-protected Streamable HTTP/SSE",
+          "state": "Built and tested; used from Claude Code through the repo's .mcp.json; not exposed on the hosted pilot"
         },
         "mcpUsed": {
           "layer": "MCP used",
@@ -1292,6 +1292,16 @@
           "layer": "Data",
           "what": "Postgres system of record, DuckDB warehouse with Parquet export, APScheduler ingestion",
           "state": "Built, deployed"
+        },
+        "graph": {
+          "layer": "Graph",
+          "what": "Graph RAG with entity resolution and 1–3 hop traversal; optional Neo4j projection with Cypher traversal and automatic Postgres fallback",
+          "state": "Built and tested; hosted pilot uses Postgres; Neo4j verified locally (24/24 parity)"
+        },
+        "automation": {
+          "layer": "Automation",
+          "what": "In-process APScheduler; a self-hosted n8n workflow calling key-protected internal routes; HMAC-signed outbound webhooks for new risks, approval decisions and pipeline runs",
+          "state": "Scheduler deployed; n8n workflow and webhooks run locally; off on the hosted pilot"
         }
       }
     },
@@ -1322,7 +1332,7 @@
       "items": {
         "pilot": "A single-workspace pilot with synthetic company, supplier and document data. Names are fictional and are not allegations about real entities.",
         "customers": "No customers, letters of intent or revenue yet.",
-        "feeds": "Federal Register and GDELT are live; GDELT is rate-limited and can fall back to labelled fixtures. EUR-Lex, UFLPA and Bangladesh Bank are fixture-backed excerpts.",
+        "feeds": "Federal Register, GDELT and the RSS/Atom feeds are live; GDELT is rate-limited. Bangladesh Bank, EUR-Lex and UFLPA pages are read by a web scraper. Any run that cannot read its source is labelled fallback and replays seeded fixture excerpts.",
         "freeTier": "Free tiers: the API sleeps when idle (first request can take up to a minute) and Gemini's free tier allows 20 requests per model per day, after which runs fall back to the deterministic path.",
         "legal": "Not legal advice, and no compliance professional has reviewed the content yet.",
         "tenancy": "No multi-tenancy, row-level security, MFA or SSO. Live progress events and rate limits are held in one API process."
