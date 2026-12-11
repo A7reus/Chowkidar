@@ -1163,7 +1163,7 @@
       "sourcesSub": "EUR-Lex · UFLPA · বাংলাদেশ ব্যাংক · ফেডারেল রেজিস্টার (লাইভ) · GDELT (লাইভ) · স্ক্র্যাপার",
       "connectors": "কানেক্টর + ডুপ্লিকেট বাদ",
       "fetchMcp": "Fetch MCP (উৎস সমৃদ্ধকরণ)",
-      "postgres": "Postgres + pgvector",
+      "postgres": "Postgres ও pgvector",
       "postgresSub": "সিগন্যাল · বাধ্যবাধকতা · ঝুঁকি · পদক্ষেপ · অডিট",
       "pipelineBox": "LangGraph পাইপলাইন",
       "pipelineSub": "ট্রায়াজ → এক্সট্র্যাক্ট → ম্যাপ → স্কোর → প্রতিকার → যাচাই ⟲ মেরামত",
