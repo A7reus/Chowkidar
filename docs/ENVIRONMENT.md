@@ -306,6 +306,10 @@ Live connectors and scrapers are implemented for `gdelt`, `federal_register`, `r
 | `PIPELINE_MAX_SIGNALS` | `20` | Pipeline bound in fixture/mock mode |
 | `PIPELINE_LIVE_MAX_SIGNALS` | `6` | Smaller pipeline bound for slower live runs |
 | `PIPELINE_MAX_REPAIR_ATTEMPTS` | `1` | Bounded evidence-repair cycles (0–3) |
+| `PIPELINE_STREAM_HEARTBEAT_SECONDS` | `15` | SSE keep-alive comment interval for `GET /pipeline/runs/{id}/events` |
+| `PIPELINE_NODE_DELAY_MS` | `0` | Pause after each pipeline node. Local demos and screenshots only; keep `0` when hosted |
+| `PUBLIC_STATUS_CACHE_SECONDS` | `30` | In-process cache TTL for `GET /api/v1/public/status` |
+| `PUBLIC_RATE_LIMIT_PER_MINUTE` | `60` | Per-client limit for the public status endpoint |
 
 RSS feed entries skip the per-document LLM chunk context
 (`RAG_CONTEXTUAL_MODE=llm`) because they are short and arrive in volume; this

@@ -69,16 +69,17 @@ def _client_key(request: Request) -> str:
     return "unknown"
 
 
-def rate_limit(scope: str, kind: Literal["auth", "mutation"] = "mutation"):
+def rate_limit(scope: str, kind: Literal["auth", "mutation", "public"] = "mutation"):
     async def dependency(request: Request) -> None:
         settings = get_settings()
         if not settings.rate_limit_enabled:
             return
-        limit = (
-            settings.auth_rate_limit_per_minute
-            if kind == "auth"
-            else settings.mutation_rate_limit_per_minute
-        )
+        if kind == "auth":
+            limit = settings.auth_rate_limit_per_minute
+        elif kind == "public":
+            limit = settings.public_rate_limit_per_minute
+        else:
+            limit = settings.mutation_rate_limit_per_minute
         allowed, retry_after = limiter.hit(
             f"{scope}:{_client_key(request)}",
             limit=limit,

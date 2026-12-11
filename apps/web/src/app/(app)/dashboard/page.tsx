@@ -37,9 +37,9 @@ import {
   useDashboard,
   useMeta,
   usePipelineRuns,
-  useRunPipeline,
   useWarehouseInsights,
 } from "@/lib/api/hooks";
+import { useLivePipelineRun, type LiveRunOutcome } from "@/lib/api/use-live-pipeline";
 import { useAuthStore, usePermissions } from "@/lib/auth/store";
 import { formatDate, formatPercent } from "@/lib/utils";
 
@@ -51,9 +51,24 @@ export default function DashboardPage() {
   const { canAnalyze } = usePermissions();
   const dashboard = useDashboard();
   const meta = useMeta();
+  const lt = useTranslations("pipelineLive");
   const runs = usePipelineRuns(canAnalyze);
-  const runPipeline = useRunPipeline();
   const insights = useWarehouseInsights();
+  const onFinished = React.useCallback(
+    (outcome: LiveRunOutcome) => {
+      const notify = outcome.status === "failed" ? toast.error : toast.success;
+      notify(outcome.message ?? (outcome.status === "failed" ? lt("statusFailed") : lt("statusDone")), {
+        description:
+          outcome.errorCount > 0
+            ? lt("reviewItems", { count: outcome.errorCount })
+            : outcome.traceId
+              ? `Trace ${outcome.traceId.slice(0, 16)}`
+              : undefined,
+      });
+    },
+    [lt],
+  );
+  const livePipeline = useLivePipelineRun(onFinished);
 
   if (dashboard.isLoading) return <PageSkeleton />;
   if (dashboard.isError) {
@@ -72,29 +87,11 @@ export default function DashboardPage() {
   const company = meta.data?.company.name ?? summary.company_name;
 
   const run = (mode: "mock" | "live") => {
-    runPipeline.mutate(
-      { mode },
-      {
-        onSuccess: (result) => {
-          toast.success(result.message, {
-            description:
-              result.errors.length > 0
-                ? t("itemsNeedReview", { count: result.errors.length })
-                : t("traceMode", { trace: result.run.trace_id.slice(0, 12), mode }),
-          });
-          if (result.errors.length > 0) {
-            toast.warning(t("pipelineReview"), {
-              description: result.errors[0],
-            });
-          }
-        },
-        onError: (error) => {
-          toast.error(t("pipelineFailed"), {
-            description: error instanceof Error ? error.message : undefined,
-          });
-        },
-      },
-    );
+    livePipeline.start(mode).catch((error: unknown) => {
+      toast.error(lt("statusFailed"), {
+        description: error instanceof Error ? error.message : undefined,
+      });
+    });
   };
 
   return (
@@ -113,8 +110,8 @@ export default function DashboardPage() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
-              loading={runPipeline.isPending}
-              disabled={!canAnalyze}
+              loading={livePipeline.running}
+              disabled={!canAnalyze || livePipeline.running}
               title={
                 canAnalyze
                   ? t("runPipelineTitle")
@@ -122,7 +119,7 @@ export default function DashboardPage() {
               }
             >
               <Sparkles />
-              {runPipeline.isPending ? t("running") : t("runPipeline")}
+              {livePipeline.running ? t("running") : t("runPipeline")}
               <ChevronDown className="size-3.5 opacity-70" />
             </Button>
           </DropdownMenuTrigger>
@@ -181,8 +178,9 @@ export default function DashboardPage() {
         summary={summary}
         latestRun={latestRun}
         canRun={canAnalyze}
-        running={runPipeline.isPending}
+        running={livePipeline.running}
         onRun={run}
+        live={livePipeline.state}
       />
 
       <div className="grid gap-4 xl:grid-cols-12">

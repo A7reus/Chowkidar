@@ -103,8 +103,12 @@ unless noted.
 | `POST` | `/api/v1/approvals/{id}/decision` | approver/admin | Approve/reject; rationale required; rate-limited |
 | `GET` | `/api/v1/audit` | any | Filtered audit events |
 | `GET` | `/api/v1/audit/verify` | admin | Recompute the hash chain |
-| `POST` | `/api/v1/pipeline/run` | analyst/admin | Run LangGraph pipeline; rate-limited |
+| `POST` | `/api/v1/pipeline/run` | analyst/admin | Run LangGraph pipeline synchronously and return the result; rate-limited |
+| `POST` | `/api/v1/pipeline/runs` | analyst/admin | Start a run in the background; `202` with `run` and `events_url`; `409` (with `detail.run_id`) if one is already running; rate-limited |
 | `GET` | `/api/v1/pipeline/runs` | analyst/admin | Recent runs |
+| `GET` | `/api/v1/pipeline/runs/{id}` | analyst/admin | One run (polling fallback) |
+| `GET` | `/api/v1/pipeline/runs/{id}/events` | analyst/admin | Live progress as `text/event-stream`; see [Live pipeline events](#live-pipeline-events-sse) |
+| `GET` | `/api/v1/public/status` | **public** | Read-only aggregates for the `/docs` page; cached, rate-limited; see [Public status](#public-status) |
 | `GET` | `/api/v1/search?q=` | any | Hybrid cited evidence search |
 | `GET` | `/api/v1/search/graph?q=` | any | Graph RAG search: hybrid retrieval + 1-3 hop supply chain knowledge graph traversal |
 | `GET` | `/api/v1/graph` | any | Supply-chain graph nodes/edges |
@@ -153,6 +157,75 @@ With `WEBHOOK_URLS` set, the API POSTs JSON for `risk.created` (critical and
 high priority only), `approval.decided` and `pipeline.completed`. Delivery runs
 in a background task after the database commit. Payload, signature header and
 receiver verification are documented in [`AUTOMATION.md`](AUTOMATION.md#outbound-webhooks).
+
+### Live pipeline events (SSE)
+
+The dashboard starts a run with `POST /api/v1/pipeline/runs`, then reads
+`GET /api/v1/pipeline/runs/{id}/events`. The browser uses `fetch()` with a
+streaming reader, because `EventSource` cannot send the bearer header.
+
+```
+retry: 3000
+
+id: 6
+event: node_finished
+data: {"node":"triage","duration_ms":12,"screened":3,"set_aside":1,"errors_added":0,"run_id":"…","seq":6,"type":"node_finished","ts":"…"}
+
+: keep-alive
+```
+
+| Event | Payload (besides `run_id`, `seq`, `type`, `ts`) |
+|---|---|
+| `queued` | `trace_id`, `requested_mode` |
+| `run_started` | `trace_id`, `mode` (effective), `requested_mode`, `nodes` |
+| `node_started` | `node` (one of ingest, triage, extract, map, score, remediate, verify, repair, persist) |
+| `node_finished` | `node`, `duration_ms`, aggregate counts for that node: ingest `signals`/`new_signals`; triage `screened`/`set_aside`; extract `obligations`; map `risks`; score `risks`/`priorities`; remediate `risks`/`actions`; verify `statuses`/`attempt`; repair `attempt`/`repaired`; persist `counts`; plus `errors_added` |
+| `node_failed` | `node`, `error` (exception class name), `duration_ms` |
+| `error` | `message`, `error` |
+| `unavailable` | The run is `running` but this process has no live history for it; poll `GET /pipeline/runs/{id}` |
+| `done` | `status`, `mode`, `message`, `counts`, `created_risk_ids`, `error_count`, `errors` (first 3, truncated), `repair_attempts`, `trace_id`, `finished_at`; `source: "database"` when rebuilt from `agent_runs` |
+
+Behaviour:
+
+- **Replay.** Each run keeps its event history in memory for 15 minutes after
+  it finishes. A subscriber that connects late gets every event from `seq` 1;
+  `Last-Event-ID` (or `?after=`) resumes after that `seq`. The stream ends
+  after `done`. A finished run whose history has expired is answered with one
+  `done` event built from `agent_runs`.
+- **Isolation.** Events are kept per run id; a stream only carries its own run.
+- **Heartbeat.** A `: keep-alive` comment every
+  `PIPELINE_STREAM_HEARTBEAT_SECONDS` (default 15) while idle.
+- **Disconnects.** The server stops and unsubscribes when the client goes
+  away; the run itself continues.
+- **Roles.** Same as running the pipeline: analyst or admin.
+- **One process.** The pub/sub is in-process (`app/agents/pipeline.py`). The
+  hosted API is a single Render instance, so the process that runs a pipeline
+  is the one that streams it. With several instances, or after a restart, a
+  client may get `unavailable` and must poll; a multi-instance deployment needs
+  Redis pub/sub or Postgres `LISTEN/NOTIFY` behind the same interface. Only
+  one background run is allowed per process at a time.
+- `PIPELINE_NODE_DELAY_MS` (default `0`) adds a pause after each node. It is
+  for local demos and screenshots only and must stay `0` when hosted.
+
+### Public status
+
+`GET /api/v1/public/status` needs no login. It returns aggregates only — no
+risk titles, supplier or buyer names, quotes, user identities, prompts or
+error strings — and is cached in-process for `PUBLIC_STATUS_CACHE_SECONDS`
+(default 30, also sent as `Cache-Control: public, max-age=…`). If the database
+is unreachable it returns `status: "degraded"` with modes only.
+
+| Field | Contents |
+|---|---|
+| `app`, `version`, `revision` | App name, API version, deployed git revision (first 12 characters) |
+| `status`, `database` | `ok`/`degraded`, `ok`/`unavailable` |
+| `modes` | `auth_mode`, `demo_mode`, `llm_mode`, `llm_live_ready`, `llm_local_enabled`, `data_mode`, `embedding_mode`, `rag_contextual_mode`, `storage_backend`, `live_connectors`, `scheduler_enabled`, `scheduler_running`, `scheduler_next_run_at` |
+| `counts` | `sources`, `signals`, `signals_set_aside`, `evidence_chunks`, `obligations`, `risks`, `open_risks`, `risks_by_priority` (open risks by critical/high/medium/low), `verified_risks`, `remediation_actions`, `approvals_pending`, `approvals_decided`, `reports`, `agent_runs` |
+| `evals` | Latest eval run: `name`, `total_cases`, `passed_cases`, `pass_rate`, the five metric values, `generated_at` (no per-case results) |
+| `audit` | `valid`, `events`, `head_prefix` (first 12 hex characters of the chain head), `last_event_at` |
+| `last_pipeline_run` | `status`, `mode`, `started_at`, `finished_at`, numeric `counts` |
+| `sources` | Per stream: `stream_key`, `name`, `jurisdiction`, `connector_key`, `status`, `last_sync_mode`, `last_synced_at` |
+| `generated_at`, `cache_seconds` | When the snapshot was built, and the cache TTL |
 
 ---
 
@@ -255,6 +328,7 @@ Rate limits are process-local:
 
 - Auth endpoints: `AUTH_RATE_LIMIT_PER_MINUTE` per client IP (default 10).
 - Mutating/report endpoints: `MUTATION_RATE_LIMIT_PER_MINUTE` (default 30).
+- `GET /api/v1/public/status`: `PUBLIC_RATE_LIMIT_PER_MINUTE` (default 60).
 - Disable with `RATE_LIMIT_ENABLED=false` only in local tests.
 
 ---

@@ -87,6 +87,7 @@ app = FastAPI(
             "name": "internal",
             "description": "Machine-to-machine automation routes (X-Internal-Key; 404 when unset)",
         },
+        {"name": "public", "description": "Public read-only status for the /docs page"},
         {"name": "health", "description": "Service health"},
     ],
 )

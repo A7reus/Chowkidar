@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   BadgeCheck,
   Bell,
+  BookOpen,
   Building2,
   ChevronRight,
   Database,
@@ -47,6 +48,7 @@ type NavItem = {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const t = useTranslations("nav");
   const common = useTranslations("common");
+  const docs = useTranslations("docsLink");
   const shell = useTranslations("shell");
   const pathname = usePathname();
   const router = useRouter();
@@ -107,6 +109,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           locked: !canViewAudit,
         },
         { href: "/settings", label: t("settings"), icon: Settings2 },
+        { href: "/docs", label: docs("label"), icon: BookOpen },
       ],
     },
   ];

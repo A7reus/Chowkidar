@@ -200,6 +200,15 @@ class Settings(BaseSettings):
     pipeline_max_signals: int = Field(default=20, ge=1, le=100)
     pipeline_live_max_signals: int = Field(default=6, ge=1, le=30)
     pipeline_max_repair_attempts: int = Field(default=1, ge=0, le=3)
+    # Live progress stream (SSE). The heartbeat keeps proxies from closing an
+    # idle stream; the node delay is local demo pacing only and must stay 0 on
+    # hosted deployments.
+    pipeline_stream_heartbeat_seconds: float = Field(default=15.0, gt=0, le=60)
+    pipeline_node_delay_ms: int = Field(default=0, ge=0, le=5000)
+
+    # Public, unauthenticated status for the /docs page: aggregates only.
+    public_status_cache_seconds: int = Field(default=30, ge=0, le=600)
+    public_rate_limit_per_minute: int = Field(default=60, ge=1, le=1000)
 
     @field_validator("database_url", mode="before")
     @classmethod
