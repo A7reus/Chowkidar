@@ -1,6 +1,6 @@
 # Competition Context — International AI Builders Congress 2026
 
-**Last captured:** 2026-10-23 (capability ledger refreshed 2026-10-27; deadline extension recorded 2026-10-30)
+**Last captured:** 2026-10-23 (capability ledger refreshed 2026-12-11 against `main` at `b5f5870`; deadline extension recorded 2026-10-30)
 
 **Purpose:** durable record of the official competition context, submission form, scoring signals, and the authoritative domain/challenge list. This file exists so a context-window reset does not lose the event requirements.
 
@@ -431,33 +431,40 @@ The foundational layer — secure AI, agent operations, knowledge systems, and h
 
 ## 7. Chowkidar truthful capability ledger
 
-This is the short version. The detailed limitations are in `docs/ARCHITECTURE.md`, `docs/ENVIRONMENT.md`, and `docs/SUBMISSION.md`.
+This is the short version. The detailed limitations are in `docs/LIMITATIONS.md`, `docs/ARCHITECTURE.md`, `docs/ENVIRONMENT.md`, and `docs/SUBMISSION.md`.
 
 | Capability | Current status | Can we claim it? |
 |---|---|---|
 | Next.js operations console | Built | Yes |
 | FastAPI REST API + OpenAPI | Built | Yes |
 | Postgres + pgvector storage | Built | Yes |
-| LangGraph ingest → extract → map → score → remediate → verify → persist | Built | Yes |
-| Five source streams (Bangladesh Bank, EUR-Lex, UFLPA/DHS, GDELT, US Federal Register) | GDELT and US Federal Register have live connectors with dedupe and mode labels; the other three are fixture-replayed | Yes, with the live/fixture distinction disclosed |
+| LangGraph ingest → triage → extract → map → score → remediate → verify → conditional repair → persist | Built | Yes |
+| Source streams (Bangladesh Bank, EUR-Lex, UFLPA/DHS, GDELT, US Federal Register, RSS/Atom) | GDELT and US Federal Register have live API connectors; Bangladesh Bank, EUR-Lex and UFLPA are read by a DOM/Playwright web scraper whose sample fallback is labelled `fixture_fallback`, never `live`; an RSS/Atom connector reads seven government feeds (not yet on the hosted pilot, which has 5 sources). Seeded demo signals are fixture excerpts | Yes, with the live/fallback labels and the hosted source count disclosed |
+| Document upload and supplier import | PDF (text layer)/TXT/MD/HTML upload becomes a signal with evidence; supplier CSV/XLSX import with dry run and per-row report; tested | Yes; no OCR, no DOCX |
 | Prioritized risk scoring + evidence citations | Built | Yes |
 | Human-in-the-loop approval with role checks | Built | Yes |
 | Hash-chained audit log | Built | Yes |
 | PDF/JSON/Markdown reports | Built | Yes |
-| Hybrid retrieval: pgvector + Postgres FTS + reranking | Implemented; mock embeddings by default, live BGE-M3 optional and not installed | Yes, with the mock/live distinction disclosed |
-| Read-only FastMCP server (stdio/HTTP/SSE) | Built, tested, and deployed in the API image; HTTP requires a bearer token by default; no hosted MCP endpoint and not in the product path | Yes, as a read-only integration surface |
+| Hybrid retrieval: pgvector + Postgres FTS + reranking | Implemented; hosted embeddings are `gemini-embedding-001`, mock hash vectors are the local default, BGE-M3 optional and not benchmarked; reranking is lexical | Yes, with the embedding mode disclosed |
+| Read-only FastMCP servers (stdio/HTTP/SSE) | Three servers built and tested: `chowkidar-risk` (5 tools), `chowkidar-evidence` (5), `chowkidar-warehouse` (6). HTTP requires a bearer token by default; no hosted MCP endpoint. Registered in the project `.mcp.json`; Claude Code was used as the host and called a tool on each server | Yes, as a read-only integration surface used from Claude Code; do not claim Claude Desktop or Cursor |
 | Cloudflare quick tunnel for the local MCP endpoint | Executed and verified once on 2026-10-31: `401` without a token, `200` with it, six tools listed over the public HTTPS URL; the quick tunnel was shut down and the URL is expired | Yes, as a one-time local verification; no persistent endpoint |
-| External MCP server integrated into the product | Not yet; the event MCP was used for research only | **No** until integrated |
+| External MCP server integrated into the product | The API consumes the official Fetch MCP server over stdio for `POST /signals/{id}/enrich` (opt-in, SSRF-guarded, audited; integration-tested). Not enabled on the hosted pilot. Fetch was also called from Claude Code via `.mcp.json` | **Yes**, as an opt-in enrichment step; not hosted |
 | Live LLM mode | Hosted Gemini 3.5 Flash verified (`llm_live_ready=true`; hosted `mode=live` run, confidence `0.96`); Groq remains the fallback; mock remains the default local path | Yes, with the provider/fallback limitation disclosed |
-| Local Ollama model run | Routing code deployed; locally smoke-tested with `qwen2.5:3b` (0 errors, `repair_attempts=1`, `needs_review`); no local model configured on Render; default 7B not pulled | Yes, as a **local smoke path only**; no quality/latency claim |
-| n8n workflow | Compose service and scaffolding exist; not part of the demo path | **No** until wired and demonstrated |
+| Local Ollama model run | 4-model suite with role routing benchmarked locally 4/4 (`docs/benchmarks/local_models_20261120_0751.md`); no local model configured on Render; default 7B not pulled | Yes, as a **local** path; no hosted or quality claim |
+| llama.cpp runtime | `llama-server` routed as a second local runtime (`LLAMACPP_ENABLED`, `make test-llamacpp`); routing unit-tested; **no benchmark recorded yet** | Yes as implemented routing only; no performance claim until a benchmark log is committed |
+| n8n workflow | Workflow in `infra/n8n` calls key-protected `/api/v1/internal` routes; imported and executed locally with the n8n CLI (`status: success`). Not configured on the hosted pilot | Yes, as **locally executed**; not hosted |
+| Outbound webhooks | HMAC-SHA256-signed `risk.created`, `approval.decided`, `pipeline.completed`, `webhook.test`; verified against a local receiver; off on the hosted pilot (`WEBHOOK_URLS` unset) | Yes, as locally verified; no Slack/Teams delivery claimed |
 | Fine-tuning / LoRA | Not implemented | **No** |
-| Structure-aware legal-heading chunking | Implemented with section paths and deployed in revision `322bc2456868`; existing hosted evidence was not reseeded; long sections can still split mid-article | Yes, as structure-aware chunking |
-| Graph RAG / knowledge graph | Entity resolution + 1–3 hop traversal of the relational supplier/risk/obligation/buyer/policy graph, fused with hybrid retrieval; `/api/v1/search/graph`, Search page switch, and `search_evidence_with_graph` MCP tool. Verified locally on seeded data; obligation→policy links are keyword-inferred and flagged | **Yes**, once deployed; disclose that the graph is relational (no Neo4j, no LLM entity extraction) |
-| Contextual RAG, semantic chunking, late interaction | Not implemented | **No** |
+| Structure-aware + semantic chunking | Legal-heading splits with section paths; semantic (embedding-distance) splits inside long sections; tested | Yes |
+| Contextual retrieval | LLM-written chunk context, template fallback recorded per chunk; paraphrase MRR@5 0.667 → 1.000 on 5 queries over 14 chunks | Yes, with the small eval disclosed |
+| Graph RAG / knowledge graph | Entity resolution + 1–3 hop traversal of the relational supplier/risk/obligation/buyer/policy graph, fused with hybrid retrieval; `/api/v1/search/graph`, Search page switch, and `search_evidence_with_graph` MCP tool. Obligation→policy links are keyword-inferred and flagged | **Yes**; disclose that the graph is relational (no LLM entity extraction) |
+| Late interaction | Not implemented | **No** |
+| Warehouse anomaly detection and D3 charts | z-score/Poisson signal-volume spikes, IQR score outliers, HHI supplier concentration; D3 heat-map and treemap on the dashboard; tested on synthetic series | Yes; seeded data shows no anomalies |
+| Public docs page and live run progress | `/docs` public page with live status from `GET /api/v1/public/status` (hosted, `200` in en and bn); pipeline progress over SSE with an in-process bus | Yes; single API instance only |
+| Bengali UI | Nearly all UI strings and dates translated; content stays English | Yes |
 | Supabase Auth hosted login | Enabled on the live API: password/refresh/logout proxy, JWKS verification, local role mapping, four provisioned accounts, demo login disabled; hosted auth and browser QA passed against Netlify (2/2) and Vercel | **Yes, for the single-workspace pilot** |
 | Supabase Storage + database reports | Database storage is active on the hosted API; private bucket adapter exists with Postgres fallback | **Yes for durable reports; Supabase Storage bucket not enabled** |
-| Neo4j graph projection | Not wired; graph UI reads Postgres | **No** |
+| Neo4j graph projection | Optional backend: projection sync, Cypher traversal, Postgres fallback; 24/24 parity with Postgres against a local Neo4j 5.26 Community container. Hosted pilot runs on Postgres | Yes, as an **optional, locally verified** backend; no hosted Neo4j/Aura |
 | Multi-tenant isolation, SSO, billing, SOC 2, legal review | Not implemented | **No** |
 | Public deployment | Render API + Netlify web primary, Vercel secondary fallback, live as a Supabase-authenticated production pilot; Netlify browser QA passed 2/2; Vercel edge-IP workaround may be needed on some networks | **Yes as a single-workspace pilot; not commercial SaaS readiness** |
 
@@ -486,10 +493,10 @@ These are ranked by score and credibility per unit of work. They do **not** requ
 
 ### Worth doing if time permits
 
-7. **MCP disclosure and, if feasible, one real external MCP integration.** The built read-only server earns “MCP built” and architecture credit, and now supports stdio plus fail-closed Streamable HTTP/SSE. A Cloudflare quick tunnel was verified once for the local endpoint but is ephemeral. “MCP used” still requires an actual external server in the product path.
-8. **Run and validate Ollama with a small local model.** Done as a local smoke with `qwen2.5:3b`; the default 7B model was not pulled and no local model is hosted.
-9. **Wire one n8n workflow.** Not done; the in-process scheduler is the supported path and n8n is not claimed.
-10. **Add semantic/contextual chunking only if actually implemented.** Structure-aware legal-heading chunking and Graph RAG are implemented; semantic/contextual RAG are not. Do not claim them from a checklist.
+7. **MCP disclosure and one real external MCP integration.** Done: three read-only servers are built, the API consumes the official Fetch MCP server (opt-in), and Claude Code was used as the MCP host for all four. A Cloudflare quick tunnel was verified once for the local endpoint but is ephemeral.
+8. **Run and validate local models.** Done for Ollama (4-model suite, 4/4 locally). llama.cpp is routed and unit-tested; record a real `make test-llamacpp` log before claiming results. No local model is hosted.
+9. **Wire one n8n workflow.** Done locally: executed with the n8n CLI against a local API. The in-process scheduler remains the hosted path.
+10. **Add semantic/contextual chunking only if actually implemented.** Done: structure-aware + semantic chunking, contextual retrieval and Graph RAG are implemented and tested.
 
 ### Do not do just for checkboxes
 
@@ -506,10 +513,10 @@ These cannot be answered from the repository:
 - ~~Registered team size and member names.~~ **Resolved 2026-10-26:** use `JU_StackMind` only; leave all other team fields blank. No diversity bonus is claimed.
 - ~~NRB status for any member.~~ **Resolved 2026-10-26:** leave blank / prefer not to say.
 - ~~Female-member status for the team-diversity bonus.~~ **Resolved 2026-10-26:** leave blank / prefer not to say.
-- Cloud accounts: Supabase, Render, Netlify, and Vercel are configured. Neo4j Aura, Sentry, and PostHog remain optional and unconfigured.
+- Cloud accounts: Supabase, Render, Netlify, and Vercel are configured. Neo4j Aura, Sentry, and PostHog remain optional and unconfigured (Neo4j was verified only with a local container).
 - ~~Whether a Figma/design file exists, or whether an architecture diagram can serve as the design link.~~ **Resolved:** no Figma; `docs/DESIGN.md` is the public design artifact.
 - ~~YouTube channel access for uploading the demo.~~ **Open:** a 2:45 captioned local recording exists at `docs/assets/demo-walkthrough.mp4`; the YouTube upload and URL are still pending, so the form keeps a placeholder.
-- ~~Permission to install/run Ollama and n8n for extra truthful checkboxes.~~ **Resolved:** Ollama was run locally with `qwen2.5:3b` as a smoke test; the default 7B model is not verified and no local model is hosted. n8n is not used. Do not claim 7B quality or n8n automation.
+- ~~Permission to install/run Ollama and n8n for extra truthful checkboxes.~~ **Resolved:** the Ollama 4-model suite was run locally (4/4); the default 7B model is not verified and no local model is hosted. n8n was executed locally (PR #17) but is not hosted. Do not claim 7B quality, llama.cpp results, or hosted n8n automation.
 - **Official form access:** user approved filling with placeholders, but the portal session is not available in this environment. The form packet is in [`SUBMISSION.md`](SUBMISSION.md) section 10; the form remains unsubmitted.
 
 ---
@@ -520,7 +527,9 @@ These cannot be answered from the repository:
 - `docs/ARCHITECTURE.md` — system design and boundaries.
 - `docs/DEPLOYMENT.md` — Render/Netlify/Vercel/Supabase deployment steps.
 - `docs/ENVIRONMENT.md` — exact local/live environment matrix.
-- `docs/MCP.md` — Chowkidar’s own read-only MCP server.
+- `docs/MCP.md` — Chowkidar’s three read-only MCP servers and the Fetch MCP server it consumes.
+- `docs/AUTOMATION.md` — signed webhooks and the n8n workflow.
+- `docs/LIMITATIONS.md` — the honest capability boundary.
 - `docs/BUILD_LOG.md` — AI build provenance and manual changes.
 - `prompts/MASTER_PROMPT.md` — the single master prompt.
 - `preli-submission-ss/` — local-only portal screenshots.

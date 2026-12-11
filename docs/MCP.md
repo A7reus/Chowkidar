@@ -8,6 +8,10 @@ Chowkidar exposes **three dedicated read-only** [FastMCP](https://gofastmcp.com/
 
 **Transports:** stdio (default) and Streamable HTTP (`--transport http`, SSE also available)
 
+**Depends on the REST API:** every tool calls the Chowkidar REST API at `CHOWKIDAR_API_URL` (default `http://127.0.0.1:8000`), so the API must be running before an MCP host starts a server. The servers hold no database connection of their own.
+
+**Project registration:** the repository's [`.mcp.json`](../.mcp.json) registers all three servers plus the official Fetch server over stdio, so an MCP host opened at the repository root can load them (see [Using the servers from Claude Code](#using-the-servers-from-claude-code)).
+
 **Auth:** demo token obtained automatically from the local API; optionally set `CHOWKIDAR_MCP_TOKEN`. Over HTTP/SSE, `CHOWKIDAR_MCP_HTTP_TOKEN` is **required by default**; `--allow-unauthenticated` is only accepted with a loopback host and cannot be combined with a token.
 
 ---
@@ -41,10 +45,10 @@ Exposing those over MCP would create a second, unaudited control plane. The MCP 
    make api
    ```
 
-3. Run the MCP server:
+3. Run an MCP server (or let an MCP host start it from `.mcp.json`):
 
    ```bash
-   make mcp
+   make mcp-risk        # or: make mcp-evidence, make mcp-warehouse
    # equivalent:
    cd apps/api && uv run python -m app.mcp.server
    ```
@@ -53,9 +57,30 @@ The server talks to `CHOWKIDAR_API_URL` (default `http://127.0.0.1:8000`) and lo
 
 ---
 
+## Using the servers from Claude Code
+
+The project [`.mcp.json`](../.mcp.json) declares four stdio servers:
+`chowkidar-risk`, `chowkidar-evidence`, `chowkidar-warehouse` (each
+`uv run --directory apps/api python -m app.mcp.<module>`) and `fetch`
+(`uvx mcp-server-fetch`). Claude Code reads it when started at the repository
+root and asks once for approval of project servers.
+
+**Verified (2026-12-11, against a local API on `:8000`):** Claude Code was used as
+the MCP host for all four servers:
+
+| Server | Tool called | Result |
+|---|---|---|
+| `chowkidar-risk` | `dashboard_summary` | Company posture, risk counts and source health |
+| `chowkidar-evidence` | `search_evidence_with_graph` ("SinoFab UFLPA ownership") | Cited chunks plus a traversed subgraph of 14 nodes and 21 edges |
+| `chowkidar-warehouse` | `warehouse_status` | DuckDB snapshot status |
+| `fetch` | `fetch` | Fetched `https://ustr.gov/rss.xml`; refused a gov.uk search URL disallowed by robots.txt |
+
+Other MCP hosts (Claude Desktop, Cursor and similar) should work with the
+configuration below, but they have not been tried.
+
 ## Client configuration
 
-Claude Desktop / compatible MCP client:
+Example for another stdio MCP host (not tried):
 
 ```json
 {
@@ -167,7 +192,7 @@ tunnel as a live demo URL.
 | Tool | Arguments | Returns |
 |---|---|---|
 | `search_evidence` | `query`, `limit?` | Cited source chunks from hybrid retrieval |
-| `search_evidence_with_graph` | `query`, `limit?`, `hops?` | Graph RAG: cited chunks with linked entities, resolved entities, the traversed subgraph (nodes and edges, inferred edges flagged), readable traversal paths, and evidence reached only through the graph |
+| `search_evidence_with_graph` | `query`, `limit?`, `hops?` | Graph RAG: cited chunks with linked entities, resolved entities, the traversed subgraph (nodes and edges, inferred edges flagged), readable traversal paths, evidence reached only through the graph, and `graph_backend` (`postgres`, or `neo4j` when that optional backend served the walk) |
 | `verify_citation` | `quote`, `chunk_id?` | Whether the quote appears verbatim in a retrieved chunk |
 | `get_regulatory_source` | `stream_key` | Monitored streams that match |
 | `list_active_obligations` | `limit?` | Obligation nodes from the graph |
@@ -209,6 +234,8 @@ With the seeded demo data the honest result is **no anomalies**: the fixture sig
 
 ### Prompts
 
+Each server has one prompt: `risk_review_prompt` (risk), `citation_audit_prompt(claim_text)` (evidence: search, then `verify_citation` on any quote relied on, no legal advice) and `anomaly_briefing_prompt` (warehouse, above).
+
 `risk_review_prompt(risk_id)` builds a conservative review prompt that tells the model to:
 
 1. fetch the risk,
@@ -217,9 +244,11 @@ With the seeded demo data the honest result is **no anomalies**: the fixture sig
 4. avoid legal advice and compliance claims,
 5. end with the human decision to record.
 
-### Resource
+### Resources
 
-`chowkidar://methodology` documents the score formula, priority bands, evidence rules, verifier, and approval boundary.
+- `chowkidar://methodology` (risk) documents the score formula, priority bands, evidence rules, verifier, and approval boundary.
+- `chowkidar://regulatory-streams` (evidence) lists the monitored streams and their sync modes.
+- `chowkidar://warehouse-methods` (warehouse) documents the anomaly tests and thresholds.
 
 ---
 
@@ -296,14 +325,16 @@ asyncio.run(main())
 PY
 ```
 
-A full MCP client test (list tools, call tools, read resource) is part of the manual QA checklist; the server itself is covered by API contract tests and startup smoke tests. `chowkidar-warehouse` was additionally exercised end to end with the MCP Inspector CLI (see above) and is covered by `tests/test_mcp_warehouse.py`.
+The servers are covered by API contract tests and startup smoke tests. `chowkidar-warehouse` was additionally exercised end to end with the MCP Inspector CLI (see above) and is covered by `tests/test_mcp_warehouse.py`. All three servers and Fetch were called from Claude Code (see [Using the servers from Claude Code](#using-the-servers-from-claude-code)).
 
 ---
 
 ## MCP servers we USE (third-party)
 
 The servers above are ones Chowkidar **builds**. Chowkidar also **consumes** one
-third-party MCP server: the API itself is the MCP host/client.
+third-party MCP server: the API itself is the MCP host/client. (The same Fetch
+server is also registered in `.mcp.json` for MCP hosts such as Claude Code; that
+is separate from the product path below.)
 
 | Field | Value |
 |---|---|
@@ -313,7 +344,7 @@ third-party MCP server: the API itself is the MCP host/client.
 | Transport | stdio; the API spawns `python -m mcp_server_fetch` as a subprocess per request |
 | Tools called | 1: `fetch` (arguments `url`, `max_length`) |
 | Product path | `POST /api/v1/signals/{signal_id}/enrich` (analyst or admin; rate-limited; audited) |
-| Opt-in | `MCP_FETCH_ENABLED=false` by default; disabled returns `409` and spawns nothing |
+| Opt-in | `MCP_FETCH_ENABLED=false` by default; disabled returns `409` and spawns nothing. Not enabled on the hosted pilot |
 | Permission boundary | Read-only HTTP GET of public `http`/`https` URLs. See the guards below |
 
 What the endpoint does: it fetches the signal's stored source URL through the

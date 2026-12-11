@@ -10,6 +10,7 @@ Chowkidar watches regulatory, sanctions and news streams. It keeps only the sign
 | **Domain / challenge** | JusticeSphere AI · Risk Sentinel |
 | **Team** | JU_StackMind |
 | **Live pilot** | <https://ch0wkidar.netlify.app/> (Supabase email/password; fallback <https://chowkidar-wheat.vercel.app/>) |
+| **Public docs** | <https://ch0wkidar.netlify.app/docs> (no login; live status from `GET /api/v1/public/status`) |
 | **API** | <https://chowkidar-api.onrender.com/docs> · [`/healthz`](https://chowkidar-api.onrender.com/healthz) |
 | **Video** | [2:45 captioned walkthrough](docs/assets/demo-walkthrough.mp4) |
 
@@ -33,7 +34,7 @@ A Bangladeshi garment exporter selling to the EU and the US must now answer to t
 
 ## What Chowkidar does
 
-1. **Watches** five streams: EUR-Lex, DHS UFLPA, Bangladesh Bank, the live US Federal Register API and live GDELT, plus a DOM and Playwright scraper for regulator notice boards.
+1. **Watches** regulatory and news streams: the live US Federal Register API and GDELT; EUR-Lex, DHS UFLPA and Bangladesh Bank pages, read by a DOM and Playwright web scraper; and seven public government RSS/Atom feeds. Analysts can also upload a document (PDF, TXT, Markdown, HTML) or import a supplier registry (CSV/XLSX).
 2. **Triages** every new signal against the company profile (sector, geography, named suppliers, trade countries, obligations). Off-profile documents such as controlled substances or another country's sanctions programme are set aside with stated reasons, so they don't flood the register.
 3. **Extracts, maps and scores** each relevant signal with a LangGraph agent pipeline into a cited obligation and a risk. The score is transparent: `((severity×0.40 + likelihood×0.35 + exposure×0.25)/4)×100`.
 4. **Verifies** that every quote appears verbatim in its source, with a bounded evidence-repair loop.
@@ -52,6 +53,16 @@ The demo follows **Padma Apparel Ltd.**, a fictional ready-made-garment exporter
 | **Product as an MCP client** of the official Fetch MCP server (stdio), with an SSRF guard, opt-in flag and audit trail | Analysts can enrich a signal with its full source page; the cited `raw_text` is never overwritten | [#8](https://github.com/A7reus/Chowkidar/pull/8) |
 | **Contextual retrieval** (Anthropic-style, one model call per document), **semantic chunking** inside legal sections, and **hosted Gemini embeddings** | Paraphrase retrieval MRR@5 rose from **0.667 to 1.000** on the seeded corpus (`make retrieval-eval`) | [#9](https://github.com/A7reus/Chowkidar/pull/9) |
 | **Pre-demo preflight** with about 25 read-only checks of the live pilot, plus a **safe hosted reset** that keeps Supabase logins working | Live-demo reliability | [#10](https://github.com/A7reus/Chowkidar/pull/10) |
+| **llama.cpp** `llama-server` as a second local runtime (`LLAMACPP_ENABLED`) | A no-cloud path that does not depend on Ollama. Routing is unit-tested; no llama.cpp benchmark has been recorded yet | [#13](https://github.com/A7reus/Chowkidar/pull/13) |
+| `CLAUDE.md` and a project `.mcp.json` that registers the three Chowkidar MCP servers and the official Fetch server | Any MCP host can load them; Claude Code was used as the host for all four | [#14](https://github.com/A7reus/Chowkidar/pull/14) |
+| **Security headers and CSP**, translated error pages, per-page titles, Next.js 16.4.6 | Patched framework advisories; `pnpm audit --prod` reported no known vulnerabilities at merge | [#15](https://github.com/A7reus/Chowkidar/pull/15) |
+| **Warehouse anomaly detection** (z-score/Poisson signal spikes, risk-score IQR outliers, HHI supplier concentration), a **D3 risk heat-map and supplier treemap** on the dashboard, and a third MCP server, **`chowkidar-warehouse`** (6 read-only tools) | Statistics that state their thresholds, not just counts | [#16](https://github.com/A7reus/Chowkidar/pull/16) |
+| **Signed outbound webhooks** (HMAC-SHA256) and key-protected `/api/v1/internal` routes, driven by an **n8n workflow** that was executed locally with the n8n CLI | Alerts to Slack, Teams or any HTTPS receiver, and an external-scheduler option ([guide](docs/AUTOMATION.md)) | [#17](https://github.com/A7reus/Chowkidar/pull/17) |
+| **RSS/Atom connector** (7 government feeds), **supplier CSV/XLSX import** and **document upload** (PDF/TXT/MD/HTML) | Bulk supplier onboarding and a company's own documents as evidence | [#18](https://github.com/A7reus/Chowkidar/pull/18) |
+| Optional **Neo4j graph backend**: projection sync, Cypher traversal, Postgres fallback | 24/24 traversal parity with Postgres locally; the hosted pilot stays on Postgres | [#19](https://github.com/A7reus/Chowkidar/pull/19) |
+| **Bengali translation** of nearly all UI text, with Bengali dates | Usable by Bangla-first compliance staff | [#20](https://github.com/A7reus/Chowkidar/pull/20), [#23](https://github.com/A7reus/Chowkidar/pull/23) |
+| Web-scraper sample bulletins are **never reported as a live sync** | Honest source labels | [#22](https://github.com/A7reus/Chowkidar/pull/22) |
+| **Public `/docs` page** with live system status, and **live pipeline progress over Server-Sent Events** | Judges can read how the system works and watch it run | [#21](https://github.com/A7reus/Chowkidar/pull/21) |
 
 ---
 
@@ -61,14 +72,16 @@ The demo follows **Padma Apparel Ltd.**, a fictional ready-made-garment exporter
 |---|---|---|
 | Orchestration | **LangGraph**: ingest → **triage** → extract → map → score → remediate → verify → conditional repair → persist | Built, deployed |
 | Cloud LLMs | LiteLLM routing: Gemini 3.5 Flash → Groq `gpt-oss-120b`; hybrid mode with a deterministic fallback | Hosted-verified (`llm_live_ready=true`) |
-| Local LLMs | **Ollama**: `qwen2.5:3b`, `llama3.2:3b`, `deepseek-r1:1.5b`, `gemma2:2b`, routed by role (extraction, reasoning, triage); `LLM_LOCAL_ONLY` mode | Benchmarked 4/4 ([log](docs/benchmarks/local_models_20261120_0751.md)); `qwen2.5:3b` wrote 6 of the 14 evidence contexts |
+| Local LLMs | **Ollama**: `qwen2.5:3b`, `llama3.2:3b`, `deepseek-r1:1.5b`, `gemma2:2b`, routed by role (extraction, reasoning, triage); **llama.cpp** `llama-server` as a second runtime; `LLM_LOCAL_ONLY` mode | Ollama suite benchmarked 4/4 ([log](docs/benchmarks/local_models_20261120_0751.md)); `qwen2.5:3b` wrote 6 of the 14 evidence contexts. llama.cpp routing is unit-tested; no llama.cpp benchmark recorded yet |
 | RAG | pgvector + Postgres FTS, RRF fusion and rerank. **Contextual retrieval** with LLM-written chunk context. **Structure-aware + semantic chunking**. **Graph RAG** with multi-hop entity traversal ([docs](docs/GRAPH_RAG.md)) | Built and tested |
+| Graph backend | Postgres by default; optional **Neo4j** (`GRAPH_BACKEND=neo4j`) with projection sync and Cypher traversal, falling back to Postgres | Neo4j verified locally (24/24 parity, `make graph-parity`); the hosted pilot runs on Postgres |
 | Embeddings | `gemini-embedding-001` at 1024 dimensions (hosted), BGE-M3 (local), deterministic hash (offline) | Built; the search badge shows which one answered |
-| MCP built | `chowkidar-risk` (5 tools) and `chowkidar-evidence` (5 tools, including Graph RAG), over stdio and Streamable HTTP/SSE with a bearer token | Built; a Cloudflare tunnel was verified once ([docs](docs/MCP.md)) |
-| MCP used | Official **Fetch MCP server** over stdio, called by the API (`POST /signals/{id}/enrich`) | Built and integration-tested |
+| MCP built | Three read-only servers: `chowkidar-risk` (5 tools), `chowkidar-evidence` (5 tools, including Graph RAG) and `chowkidar-warehouse` (6 tools), over stdio and Streamable HTTP/SSE with a bearer token | Built and tested; called from Claude Code through `.mcp.json`; a Cloudflare tunnel was verified once ([docs](docs/MCP.md)) |
+| MCP used | Official **Fetch MCP server** over stdio, called by the API (`POST /signals/{id}/enrich`); also registered in `.mcp.json` for MCP hosts | Built and integration-tested; also called from Claude Code |
+| Automation | Signed outbound webhooks (`risk.created`, `approval.decided`, `pipeline.completed`); key-protected `/api/v1/internal` routes; an n8n sync-and-run workflow ([docs](docs/AUTOMATION.md)) | Executed locally with the n8n CLI; **off on the hosted pilot** |
 | Guardrails | Verbatim-quote verifier, prohibited legal-advice phrases, prompt-injection markers, PII redaction before any LLM call, role-gated mutations | Built |
-| Evals | 13-case golden set with 5 metric gates (13/13), paraphrase retrieval MRR, 263 API tests, Playwright e2e | Built; runs in CI |
-| Data | Postgres system of record, **DuckDB** OLAP warehouse with Parquet export ([docs](docs/WAREHOUSE.md)), APScheduler ingestion | Built, deployed |
+| Evals | 13-case golden set with 5 metric gates (13/13), paraphrase retrieval MRR, 469 API tests (2 skipped), 32 web unit tests, Playwright e2e | Built; runs in CI |
+| Data | Postgres system of record, **DuckDB** OLAP warehouse with Parquet export and anomaly detection ([docs](docs/WAREHOUSE.md)), APScheduler ingestion | Built, deployed |
 
 The base system was generated from a single master prompt ([`prompts/MASTER_PROMPT.md`](prompts/MASTER_PROMPT.md)). Later changes are logged in [`docs/BUILD_LOG.md`](docs/BUILD_LOG.md).
 
@@ -77,7 +90,7 @@ The base system was generated from a single master prompt ([`prompts/MASTER_PROM
 ## Architecture
 
 ```
-EUR-Lex · UFLPA · Bangladesh Bank · Federal Register (live) · GDELT (live) · scraper
+Federal Register · GDELT · EUR-Lex/UFLPA/Bangladesh Bank (scraper) · RSS/Atom · uploads
         │                                   ▲ Fetch MCP (enrich a signal's source page)
         ▼                                   │
 Connectors + dedupe ──► Postgres (signals, obligations, risks, actions, audit)
@@ -90,13 +103,13 @@ LangGraph pipeline       Evidence chunks: structure + semantic split,
         │               Hybrid + Graph RAG search
         ▼
 Risk register → draft actions → human approval → hash-chained audit → reports
-        │
+        │                                   └──► signed webhooks (opt-in)
         ▼
-Next.js console · REST/OpenAPI · 2 read-only MCP servers · DuckDB warehouse
+Next.js console (SSE run progress) · REST/OpenAPI · 3 read-only MCP servers · DuckDB warehouse
 ```
 
-- **Web:** Next.js App Router, TypeScript, Tailwind, TanStack Query, Recharts, React Flow; English and Bengali UI.
-- **API:** FastAPI, SQLAlchemy 2, Alembic, Postgres + pgvector.
+- **Web:** Next.js 16 App Router, TypeScript, Tailwind, TanStack Query, Recharts, D3 (risk heat-map, supplier treemap), React Flow; English and Bengali UI; production CSP and security headers.
+- **API:** FastAPI, SQLAlchemy 2, Alembic, Postgres + pgvector; optional Neo4j graph backend.
 - **Hosting:** Render (API, Docker), Netlify (web, primary), Vercel (fallback), Supabase (Postgres and Auth).
 
 Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
@@ -107,7 +120,7 @@ Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 1. **Dashboard:** Padma Apparel has 8 risks (3 critical, 3 high, 1 medium, 1 low), and 4 approvals are waiting.
 2. **Signals:** EU, Bangladesh Bank, UFLPA and GDELT signals arrive with citations. Open an off-profile Federal Register notice to see the **triage** reasons.
-3. **Run pipeline:** watch the LangGraph stages. The run summary says how many signals triage set aside.
+3. **Run pipeline:** watch the LangGraph stages light up node by node (streamed over SSE). The run summary says how many signals triage set aside.
 4. **Search:** ask "ships stuck because harbour staff walked out". The port-strike notice ranks first even though the words differ, and the Graph RAG panel shows the linked suppliers.
 5. **Risk detail:** score breakdown, exact quote, citation, verifier status, lineage, proposed actions.
 6. **Approvals:** as the approver, record a decision with a rationale.
@@ -147,8 +160,11 @@ make check             # ruff + eslint + pyright + tsc + unit tests
 make evals             # golden set (13/13)
 make retrieval-eval    # paraphrase retrieval MRR@5
 make e2e               # Playwright (API and web running)
-make mcp-risk          # chowkidar-risk MCP server (stdio); mcp-evidence likewise
+make mcp-risk          # chowkidar-risk MCP server (stdio); mcp-evidence, mcp-warehouse likewise
 make mcp-fetch-smoke   # real round trip through the Fetch MCP server
+make test-llamacpp     # smoke-test a running llama-server
+make graph-sync        # project the graph into Neo4j; graph-parity compares it with Postgres
+make n8n-execute       # run the n8n sync workflow once (needs INTERNAL_API_KEY)
 make refresh-evidence  # backfill LLM chunk contexts / re-embed in place
 make preflight         # hosted pilot readiness check
 ```
@@ -158,10 +174,13 @@ make preflight         # hosted pilot readiness check
 ## Honest boundaries
 
 - **Pilot, not product.** This is a single-workspace pilot with synthetic company data. There are no customers, LOIs or revenue yet; the validation kit is in [`docs/VALIDATION.md`](docs/VALIDATION.md).
-- **Feeds.** Federal Register and GDELT are live. GDELT is rate-limited and can fall back to fixtures, labelled `fixture_fallback`. EUR-Lex, UFLPA and Bangladesh Bank are fixture-backed excerpts.
+- **Feeds.** Federal Register and GDELT are live API connectors. GDELT is rate-limited and can fall back to fixtures, labelled `fixture_fallback`. EUR-Lex, UFLPA and Bangladesh Bank are read by the web scraper; when a page cannot be read it returns built-in sample bulletins, which are labelled `fixture_fallback`, never `live`. Their seeded demo signals are fixture excerpts. The RSS/Atom source is not on the hosted pilot yet; it arrives with the next hosted reset.
 - **Free tiers.** Render Free sleeps when idle, which also pauses the in-process scheduler. Gemini's free tier allows 20 requests per model per day, so live runs fall back to the deterministic path or local Ollama when that runs out.
-- **Graph RAG** traverses the relational graph (Postgres foreign keys). It is not an LLM-extracted knowledge graph, and inferred links are flagged.
-- **No Figma file, no fine-tuning, no n8n in the product path.** The design artifact is [`docs/DESIGN.md`](docs/DESIGN.md).
+- **Graph RAG** traverses the relational graph (Postgres foreign keys, or the same graph projected into Neo4j). It is not an LLM-extracted knowledge graph, and inferred links are flagged. The hosted pilot uses Postgres; there is no hosted Neo4j.
+- **Automation is local only.** Webhooks and the n8n workflow were verified on a local machine against a local receiver. On the hosted pilot `INTERNAL_API_KEY` and `WEBHOOK_URLS` are unset, so the internal routes return 404 and no webhooks are sent.
+- **One API instance.** Live pipeline progress uses an in-process event bus, so it is correct only while the API runs as a single instance, as it does on Render.
+- **Local models are not hosted.** Ollama and llama.cpp run on a local machine only, and llama.cpp has no recorded benchmark yet.
+- **No Figma file, no fine-tuning.** The design artifact is [`docs/DESIGN.md`](docs/DESIGN.md).
 
 Full inventory: [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md).
 
@@ -173,7 +192,7 @@ Full inventory: [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md).
 |---|---|
 | [`PRODUCT_SPEC.md`](PRODUCT_SPEC.md) · [`STRATEGY.md`](STRATEGY.md) | Personas, workflows, market case |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/API.md`](docs/API.md) | System design, endpoints |
-| [`docs/GRAPH_RAG.md`](docs/GRAPH_RAG.md) · [`docs/WAREHOUSE.md`](docs/WAREHOUSE.md) · [`docs/MCP.md`](docs/MCP.md) | Graph RAG, DuckDB warehouse, MCP servers built and used |
+| [`docs/GRAPH_RAG.md`](docs/GRAPH_RAG.md) · [`docs/WAREHOUSE.md`](docs/WAREHOUSE.md) · [`docs/MCP.md`](docs/MCP.md) · [`docs/AUTOMATION.md`](docs/AUTOMATION.md) | Graph RAG and Neo4j, DuckDB warehouse and anomalies, MCP servers built and used, webhooks and n8n |
 | [`docs/EVALS.md`](docs/EVALS.md) · [`docs/RESPONSIBLE_AI.md`](docs/RESPONSIBLE_AI.md) | Golden set and metrics; no-legal-advice, privacy, human approval |
 | [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md) · [`docs/SETUP.md`](docs/SETUP.md) · [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Configuration, setup, deployment |
 | [`docs/PRODUCTION.md`](docs/PRODUCTION.md) · [`docs/RUNBOOK.md`](docs/RUNBOOK.md) · [`docs/CLOUD_DEPLOYMENT_STATUS.md`](docs/CLOUD_DEPLOYMENT_STATUS.md) | Pilot operations, reset, preflight, live URLs |

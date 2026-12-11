@@ -1,6 +1,6 @@
 # Chowkidar — Limitations
 
-**Last updated:** 2026-12-10 (finals update below; sections 1–n are from 2026-10-27)
+**Last updated:** 2026-12-11 (finals updates below; sections 1–9 were first written on 2026-10-27 and reconciled with PRs #7–#23 on 2026-12-11)
 
 **Status:** Honest inventory, first written for the preliminary submission. This file takes
 precedence over any optimistic wording elsewhere.
@@ -14,8 +14,7 @@ calibrate the claims.
 ## Finals update (2026-12-10)
 
 These items were added after the preliminary round in PRs #7–#10. Each is built
-and tested, and each becomes live on the hosted pilot only once its PR is merged
-and deployed.
+and tested, and all four PRs are merged and deployed on the hosted pilot.
 
 - **Relevance triage is rule-first.** The weighted term lists are hand-written
   for an apparel exporter. The model reviews only borderline cases, and only in
@@ -43,7 +42,62 @@ and deployed.
 - **The hosted reset is manual.** `make reset-hosted` replaces all pilot data,
   including the audit log, after a typed host confirmation. Take a backup first.
 
-> **Current hosted state (2026-10-27):** live connectors, hybrid modes, the
+## Finals update, part 2 (2026-12-11)
+
+PRs #13–#23 are merged and the hosted API runs revision `b5f5870`. Boundaries
+of what they added:
+
+- **llama.cpp is routed, not benchmarked.** `LLAMACPP_ENABLED` adds
+  `llama-server` as a second local runtime, and the routing is covered by unit
+  tests (`tests/test_llamacpp_runtime.py`). No real llama.cpp benchmark log has
+  been recorded yet, so no llama.cpp latency or quality claim is made. It does
+  not run on the hosted pilot.
+- **Webhooks and n8n are verified locally only.** Signed webhooks and the n8n
+  workflow were executed on a local machine against a local receiver (see
+  [`AUTOMATION.md`](AUTOMATION.md)); no real Slack or Teams workspace was used.
+  On the hosted pilot `INTERNAL_API_KEY` and `WEBHOOK_URLS` are not set, so the
+  `/api/v1/internal` routes return 404 and no webhooks are sent. Delivery is best
+  effort (in-memory background task, up to 3 attempts, no durable outbox). The
+  n8n schedule trigger was loaded but nobody watched it fire.
+- **Neo4j is optional and local.** The Neo4j backend matched the Postgres
+  traversal on 24/24 parity cases against a local Neo4j 5.26 Community
+  container. The hosted pilot runs `GRAPH_BACKEND=postgres`; there is no hosted
+  Neo4j or Aura instance.
+- **Anomaly detection is statistics, not proof.** Signal-volume spikes
+  (z-score or Poisson tail), risk-score IQR outliers and HHI supplier
+  concentration are computed over a DuckDB snapshot. With the seeded data the
+  honest result is no anomalies; the detectors are tested on synthetic series.
+- **RSS/Atom feeds are general newsrooms.** The seven government feeds are not
+  curated compliance feeds, so many items are irrelevant and are left to triage.
+  The RSS source is not yet on the hosted pilot (the hosted database has 5
+  sources); it arrives with the next hosted reset.
+- **Document upload reads text only.** PDF (text layer only, no OCR), TXT,
+  Markdown and HTML. Original files are not stored, long documents are
+  truncated at `DOCUMENT_UPLOAD_MAX_CHARS`, and supplier linking is an exact
+  name match. Supplier import accepts CSV and the first XLSX sheet; there is no
+  delete or undo beyond the audit record.
+- **Live pipeline progress needs one API instance.** The Server-Sent Events bus
+  is in-process, keeps history in memory for 15 minutes, and allows one
+  background run per process. More instances would need Redis or Postgres
+  `LISTEN/NOTIFY`.
+- **The public `/docs` page shows aggregates of synthetic pilot data.**
+  `GET /api/v1/public/status` returns counts, modes, eval scores, audit-chain
+  validity and source sync metadata, with no user, supplier or evidence content.
+- **Bengali covers the UI, not the content.** Nearly all UI strings and dates
+  are translated; source text, API data, triage reasons and generated reports
+  stay in English, and translation quality has not been reviewed by a native
+  editor.
+
+> **Hosted state (2026-12-11):** revision `b5f5870` is deployed on Render.
+> `GET /api/v1/public/status` returns `200` with `data_mode=hybrid`,
+> `llm_mode=hybrid`, `llm_live_ready=true`, `embedding_mode=api` and
+> `scheduler_running=true`; the public `/docs` page returns `200` in English and
+> Bengali with no console errors. `make preflight ARGS="--expect-risks 8"`
+> reported 25 passed, 1 warning (the Vercel fallback URL timed out) and 0
+> failed. No local model, MCP HTTP endpoint, Neo4j instance, webhook target or
+> n8n instance is hosted.
+>
+> **Earlier hosted state (2026-10-27):** live connectors, hybrid modes, the
 > bounded repair loop, and the scheduler are deployed and enabled on Render.
 > `/healthz` reports `data_mode=hybrid`, `llm_mode=hybrid`,
 > `llm_live_ready=true`, and `scheduler_running=true`, with
@@ -108,12 +162,18 @@ and deployed.
 ## 2. Data and connectors
 
 - **Live connectors and scrapers are implemented alongside fixtures.**
-  `GDELT` and the `US Federal Register` have real key-free REST connectors, and `web_scraper`
-  provides DOM table/card parsing and Playwright headless Chromium automation for regulatory
-  bulletins (such as Bangladesh Bank circulars), with dedupe by `(source_id, external_id)`,
-  structure-aware evidence chunking, and honest mode labels. EUR-Lex and DHS/UFLPA still replay
-  fixture data. The catalog in [`DATA_SOURCES.md`](DATA_SOURCES.md) distinguishes
-  wired connectors from design targets.
+  `GDELT` and the `US Federal Register` have real key-free REST connectors.
+  `web_scraper` reads the Bangladesh Bank, EUR-Lex and DHS/UFLPA pages with DOM
+  table/card parsing or Playwright headless Chromium; the hosted status endpoint
+  reported all three `live` and `healthy` on 2026-12-11. When a page cannot be
+  read or parsed, the scraper returns built-in sample bulletins, which are
+  labelled `fixture_fallback` (hybrid) or `live_failed` (live), never `live`
+  (fixed in PR #22). The parsing is heuristic and depends on each portal's
+  current markup. `rss` reads seven public government RSS/Atom feeds. All use
+  dedupe by `(source_id, external_id)`, evidence chunking and honest mode
+  labels. The seeded demo signals are fixture excerpts. The catalog in
+  [`DATA_SOURCES.md`](DATA_SOURCES.md) distinguishes wired connectors from
+  design targets.
 - **Hybrid mode is implemented, but GDELT is externally rate-limited.** The
   public GDELT endpoint enforces roughly one request every five seconds and
   returned `429`/rate-limit HTML during local verification. Hybrid mode retries
@@ -132,7 +192,9 @@ and deployed.
   Register `09:30:00Z` (`live`, 0 new due to dedupe), with the next run advanced
   to `10:29:36Z`. Render Free spin-down still pauses the scheduler, so reliable
   production ingestion needs an always-on instance or an external scheduler.
-  n8n remains optional and is not the pilot path.
+  An n8n workflow that calls the key-protected internal routes was executed
+  locally as such an external scheduler; it is not configured on the hosted
+  pilot.
 - **No licensing or terms review** for source ingestion, redistribution, or
   storage. This must precede a real deployment.
 - **Rate-limit handling and connector observability are minimal.** The source row
@@ -145,8 +207,10 @@ and deployed.
   no OpenTelemetry/OpenLineage export, distributed tracing, or cost/latency
   dashboard; Sentry and PostHog remain optional and not configured on the hosted
   pilot.
-- **No internal document ingestion pipeline in the demo.** The evidence corpus
-  is seeded; Docling/PDF parsing is optional and not on the demo path.
+- **Document ingestion is basic.** `POST /api/v1/sources/uploads` turns one
+  uploaded PDF, TXT, Markdown or HTML file into a signal with evidence chunks.
+  PDFs need a text layer (no OCR), DOCX is not supported, and Docling is not on
+  the demo path.
 - **The company, suppliers, seeded signals, and quotes are synthetic.** They are
   not allegations about real entities. The product labels the seeded data as a
   demo. Live Federal Register/GDELT rows are real public documents but are
@@ -165,19 +229,26 @@ and deployed.
   Gemini Pro Latest had zero free-tier quota; the defaults now use Gemini 3.5
   Flash. A 90-second per-provider cooldown prevents repeated timeouts. This is
   not a production SLA.
-- **Local Ollama runs a 4-model suite locally, not on hosted infrastructure.**
+- **Local models run locally, not on hosted infrastructure.**
   `OLLAMA_ENABLED=true` adds Ollama to the fallback chain; `LLM_PREFER_LOCAL=true`
   tries it first; `LLM_LOCAL_ONLY=true` hard-disables cloud providers. A 4-model
   suite (`qwen2.5:3b`, `llama3.2:3b`, `deepseek-r1:1.5b`, `gemma2:2b`) with role-based
   routing (extraction, reasoning, triage) was benchmarked with 4/4 passing at
   [`docs/benchmarks/local_models_20261120_0751.md`](benchmarks/local_models_20261120_0751.md).
+  `LLAMACPP_ENABLED=true` adds llama.cpp `llama-server` as a second runtime; its
+  routing is unit-tested, but no llama.cpp benchmark has been recorded.
   No local model runs on Render, and latency/quality benchmarks are machine-specific.
-- **MCP is read-only and split into two servers outside the product path.**
-  Ten tools, two prompts, and two resources are available across `chowkidar-risk` (:8765)
-  and `chowkidar-evidence` (:8766) over stdio or Streamable HTTP/SSE. HTTP requires
+- **MCP servers are read-only and local.** Three servers, `chowkidar-risk`
+  (:8765, 5 tools), `chowkidar-evidence` (:8766, 5 tools) and
+  `chowkidar-warehouse` (:8767, 6 tools), expose 16 tools, three prompts and
+  three resources over stdio or Streamable HTTP/SSE. They call the REST API
+  (`CHOWKIDAR_API_URL`), so the API must be running. HTTP requires
   `CHOWKIDAR_MCP_HTTP_TOKEN` by default; `--allow-unauthenticated` is
-  loopback-only. No external MCP server is integrated, and the pipeline does not
-  call MCP. A Cloudflare quick tunnel was executed and verified once on
+  loopback-only. The project `.mcp.json` registers them with the official Fetch
+  server, and Claude Code was used as the MCP host for all four; other hosts
+  (Claude Desktop, Cursor) have not been tried. The pipeline does not call the
+  Chowkidar servers; the API does consume the Fetch server for opt-in signal
+  enrichment. A Cloudflare quick tunnel was executed and verified once on
   2026-10-31 (`401` without a token, `200` with it, tools listed), but the
   URL was ephemeral and is closed. There is no persistent public MCP endpoint,
   and the hosted pilot does not expose MCP.
@@ -188,11 +259,15 @@ and deployed.
   is implemented via `apps/api/app/rag/graph_rag.py` fusing hybrid retrieval with
   1-3 hop supply chain graph traversal (`/api/v1/search/graph`). The graph walks
   Postgres entities and foreign keys; obligation-to-policy links are inferred from
-  shared keywords and flagged `inferred`. Neo4j is not used in the default path.
+  shared keywords and flagged `inferred`. An optional Neo4j backend
+  (`GRAPH_BACKEND=neo4j`) runs the same walk in Cypher over a projection and
+  falls back to Postgres; it is verified locally only, and the default and
+  hosted backend is Postgres.
 - **Embedded DuckDB warehouse is an in-process analytical snapshot.**
   `apps/api/app/db/warehouse.py` snapshots operational tables into columnar views
   with sandboxed SQL and ZSTD-compressed Parquet exports. It produces plain Parquet
-  files, not transactional Delta Lake or Apache Iceberg tables.
+  files, not transactional Delta Lake or Apache Iceberg tables. Anomaly
+  detection runs over the same snapshot (see the finals update above).
 - **The bounded repair loop is deterministic and narrow.** It re-retrieves a
   verbatim quote and a citation once; it does not rewrite the risk, change the
   score, or call another model. One local smoke run still left a risk in
@@ -207,8 +282,10 @@ and deployed.
   priorities.
 - **No adversarial corpus.** Prompt-injection markers and prohibited-language
   checks exist, but there is no broad red-team evaluation.
-- **No live embeddings or reranker.** `EMBEDDING_MODE=mock` and deterministic
-  vectors are the default. BGE-M3 and reranking are not installed/benchmarked.
+- **Embeddings depend on mode.** `EMBEDDING_MODE=mock` (deterministic hash
+  vectors) is the local default; the hosted pilot uses `gemini-embedding-001`
+  (`EMBEDDING_MODE=api`). BGE-M3 and a cross-encoder reranker are optional and
+  not benchmarked; reranking is lexical.
 - **RAGAS, Phoenix, and Docling are optional and not on the demo path.**
 - **No model cost/latency benchmark** for live mode, and no per-provider
   reliability history.
@@ -233,14 +310,18 @@ and deployed.
   pattern-based and incomplete.
 - **No secrets manager.** Platform environment variables are the current store.
 - **No CSRF protection** because the current API uses bearer tokens, not cookies;
-  this changes if cookies are adopted.
+  this changes if cookies are adopted. The production web build sends a CSP
+  (`default-src 'self'`, `frame-ancestors 'none'`) and other security headers,
+  but this is not a substitute for a security review.
 - **No per-user audit of report downloads** beyond the authenticated request and
   standard application logs.
 
 ## 5. Operations
 
 - **Single API instance.** No horizontal scaling, queue-backed pipeline, or
-  idempotency keys for concurrent runs.
+  idempotency keys for concurrent runs. The live-progress event bus and the
+  rate limiters are in-process, and only one background pipeline run per
+  process is allowed.
 - **No production monitoring/alerting.** Sentry and PostHog are optional and not
   configured. There are no SLOs, paging, or dashboards.
 - **No tested backup/restore schedule** for the free Supabase project. The
@@ -254,14 +335,19 @@ and deployed.
 
 ## 6. Product and UX
 
-- **One seeded company and one scenario.** No onboarding, company creation,
-  supplier import, or document upload in the demo.
+- **One seeded company and one scenario.** No onboarding or company creation.
+  Supplier CSV/XLSX import and single-document upload exist (analyst/admin), but
+  there is no supplier delete, parent/child linking or bulk document upload.
 - **No billing, plans, quotas, or customer administration.**
 - **No real email delivery** (notifications, invitations, password reset).
-- **English + Bengali UI chrome only.** Legal source text and generated reports
-  remain in English; translation quality is not evaluated.
+  Opt-in webhooks are the only outbound notification, and they are off on the
+  hosted pilot.
+- **English and Bengali UI, English content.** Nearly all UI strings and dates
+  are translated; legal source text, API data and generated reports remain in
+  English, and translation quality is not evaluated.
 - **Accessibility was not audited** (keyboard-only, screen reader, contrast,
-  reduced motion). Basic semantic HTML and labels exist.
+  reduced motion). Basic semantic HTML and labels exist, and the D3 charts have
+  accessible names, focus states and hidden data tables.
 - **Mobile was smoke-checked, not fully designed.** The primary target is a
   desktop compliance workspace.
 - **Chromium was the primary browser test target.** Firefox/Safari were not
