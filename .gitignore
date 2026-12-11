@@ -65,3 +65,7 @@ apps/web/public/workbox-*.js
 # Netlify CLI local state
 .netlify/
 submission_form_plan.md
+
+# Claude Code: per-user settings and agent worktrees
+.claude/settings.local.json
+.claude/worktrees/
