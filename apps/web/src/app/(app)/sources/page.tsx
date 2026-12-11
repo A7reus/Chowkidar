@@ -17,7 +17,9 @@ import {
   Sparkles,
   WifiOff,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+
+import { labelKey } from "@/lib/labels";
 import * as React from "react";
 import { toast } from "sonner";
 
@@ -40,39 +42,39 @@ const sourceIcons: Record<string, React.ComponentType<{ className?: string }>> =
   uploads: FileUp,
 };
 
-const streamRole: Record<string, { label: string; variant: "success" | "info" | "warning" }> = {
-  bd_bank: { label: "Primary", variant: "success" },
-  eu_eurlex: { label: "Primary", variant: "success" },
-  us_uflpa: { label: "Supporting", variant: "info" },
-  gdelt: { label: "News", variant: "warning" },
-  us_federal_register: { label: "Rules", variant: "info" },
-  trade_feeds: { label: "News", variant: "warning" },
-  uploads: { label: "Uploads", variant: "info" },
+const streamRole: Record<string, { key: string; variant: "success" | "info" | "warning" }> = {
+  bd_bank: { key: "primary", variant: "success" },
+  eu_eurlex: { key: "primary", variant: "success" },
+  us_uflpa: { key: "supporting", variant: "info" },
+  gdelt: { key: "news", variant: "warning" },
+  us_federal_register: { key: "roleRules", variant: "info" },
+  trade_feeds: { key: "news", variant: "warning" },
+  uploads: { key: "roleUploads", variant: "info" },
 };
 
-const syncMode: Record<string, { label: string; className: string }> = {
+const syncMode: Record<string, { key: string; className: string }> = {
   live: {
-    label: "Live",
+    key: "modeLive",
     className: "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
   },
   fixture: {
-    label: "Fixture",
+    key: "modeFixture",
     className: "border-slate-400/20 bg-slate-400/10 text-slate-300",
   },
   fixture_fallback: {
-    label: "Fallback",
+    key: "modeFallback",
     className: "border-amber-400/20 bg-amber-400/10 text-amber-300",
   },
   live_failed: {
-    label: "Failed",
+    key: "modeFailed",
     className: "border-rose-400/20 bg-rose-400/10 text-rose-300",
   },
   never: {
-    label: "Not synced",
+    key: "modeNever",
     className: "border-slate-400/20 bg-slate-400/10 text-slate-400",
   },
   upload: {
-    label: "Upload",
+    key: "modeUpload",
     className: "border-sky-400/20 bg-sky-400/10 text-sky-300",
   },
 };
@@ -86,6 +88,13 @@ export default function SourcesPage() {
   const meta = useMeta();
   const syncSource = useSyncSource();
   const imports = useTranslations("imports");
+  const nav = useTranslations("nav");
+  const locale = useLocale();
+  const optional = (key: string, fallback: string) => (t.has(key) ? t(key) : fallback);
+  const modeLabel = (mode: string) => {
+    const entry = syncMode[mode];
+    return entry ? t(entry.key) : mode.replaceAll("_", " ");
+  };
   const [uploadOpen, setUploadOpen] = React.useState(false);
   const [importOpen, setImportOpen] = React.useState(false);
 
@@ -102,11 +111,15 @@ export default function SourcesPage() {
   const sync = (sourceId: string, name: string) => {
     syncSource.mutate(sourceId, {
       onSuccess: (result) =>
-        toast.success(`${name} synced`, {
-          description: `${result.signals_created} new signal(s) · ${result.mode.replaceAll("_", " ")}. ${result.message}`,
+        toast.success(t("syncedTitle", { name }), {
+          description: t("syncedBody", {
+            count: result.signals_created,
+            mode: modeLabel(result.mode),
+            message: result.message,
+          }),
         }),
       onError: (error) =>
-        toast.error("Sync failed", {
+        toast.error(t("syncFailed"), {
           description: error instanceof Error ? error.message : undefined,
         }),
     });
@@ -114,21 +127,21 @@ export default function SourcesPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Monitor · Ingestion" title={t("title")} description={t("subtitle")}>
+      <PageHeader eyebrow={`${nav("monitor")} · ${t("eyebrow")}`} title={t("title")} description={t("subtitle")}>
         <Button variant="secondary" asChild>
           <a href="/signals">
             <Database />
-            Signal inbox
+            {t("signalInbox")}
           </a>
         </Button>
       </PageHeader>
 
       <div className="grid gap-3 sm:grid-cols-3">
         {[
-          { label: "Independent streams", value: items.filter((source) => source.connector_key !== "upload").length, icon: Database, tone: "text-sky-300" },
-          { label: "Primary regulatory", value: primaryCount, icon: Landmark, tone: "text-teal-300" },
+          { label: t("statStreams"), value: items.filter((source) => source.connector_key !== "upload").length, icon: Database, tone: "text-sky-300" },
+          { label: t("statPrimary"), value: primaryCount, icon: Landmark, tone: "text-teal-300" },
           {
-            label: "Signals monitored",
+            label: t("statSignals"),
             value: dashboard.data?.signals_last_7_days ?? 0,
             icon: Sparkles,
             tone: "text-amber-300",
@@ -154,18 +167,11 @@ export default function SourcesPage() {
           <WifiOff className="size-4" />
         </div>
         <div>
-          <p className="text-[12px] font-medium text-slate-100">Independent streams, live where the source allows.</p>
-          <p className="mt-0.5 text-[10px] leading-relaxed text-muted">
-            Bangladesh Bank circulars and EUR-Lex regulation are primary fixture-backed streams.
-            UFLPA entity-list signals are supporting evidence. GDELT news, the US Federal
-            Register and the trade &amp; labour RSS/Atom feeds run through live connectors when
-            hybrid mode is enabled; if a connector is unavailable, the run is labelled Fallback
-            and never reported as a live sync. Uploaded documents arrive only through the upload
-            dialog below.
-          </p>
+          <p className="text-[12px] font-medium text-slate-100">{t("introTitle")}</p>
+          <p className="mt-0.5 text-[10px] leading-relaxed text-muted">{t("introBody")}</p>
         </div>
         <span className="ml-auto hidden shrink-0 rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-0.5 text-[9px] text-sky-200 md:block">
-          {meta.data?.streams.length ?? items.length} streams
+          {t("streamsCount", { count: meta.data?.streams.length ?? items.length })}
         </span>
       </div>
 
@@ -200,7 +206,7 @@ export default function SourcesPage() {
         {items.map((source) => {
           const Icon = sourceIcons[source.stream_key] ?? Database;
           const health = healthById.get(source.id);
-          const role = streamRole[source.stream_key] ?? { label: "Supporting", variant: "info" as const };
+          const role = streamRole[source.stream_key] ?? { key: "supporting", variant: "info" as const };
           const mode = syncMode[source.last_sync_mode ?? "never"] ?? syncMode.fixture;
           const isSyncing = syncSource.isPending && syncSource.variables === source.id;
           return (
@@ -222,7 +228,7 @@ export default function SourcesPage() {
                               : "border-amber-400/20 bg-amber-400/10 text-amber-300",
                         )}
                       >
-                        {role.label}
+                        {t(role.key)}
                       </span>
                       <span className="rounded border border-border bg-white/[0.02] px-1.5 py-0.5 font-mono text-[8px] text-muted-2">
                         {source.jurisdiction}
@@ -232,7 +238,8 @@ export default function SourcesPage() {
                       {source.name}
                     </h2>
                     <p className="mt-0.5 text-[10px] text-muted-2">
-                      {titleCase(source.source_type)} · {source.cadence}
+                      {optional(`type_${labelKey(source.source_type)}`, titleCase(source.source_type))} ·{" "}
+                      {optional(`cadence_${labelKey(source.cadence.replaceAll(" ", "_"))}`, source.cadence)}
                     </p>
                   </div>
                 </div>
@@ -243,10 +250,10 @@ export default function SourcesPage() {
                       mode.className,
                     )}
                   >
-                    {mode.label}
+                    {t(mode.key)}
                   </span>
                   <span className={cn("size-1.5 rounded-full", source.status === "healthy" ? "bg-emerald-400 live-dot" : "bg-amber-400")} />
-                  <span className="text-[9px] capitalize text-muted">{source.status}</span>
+                  <span className="text-[9px] text-muted">{optional(source.status, titleCase(source.status))}</span>
                 </div>
               </div>
 
@@ -280,12 +287,16 @@ export default function SourcesPage() {
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 text-[10px] text-muted transition-colors hover:text-accent"
                   >
-                    Open source
+                    {t("openSource")}
                     <ArrowUpRight className="size-3" />
                   </a>
                 )}
                 <span className="text-[9px] text-muted-2">
-                  Updated {source.last_synced_at ? formatDate(source.last_synced_at, "dd MMM, HH:mm") : "never"}
+                  {t("updated", {
+                    when: source.last_synced_at
+                      ? formatDate(source.last_synced_at, "dd MMM, HH:mm", locale)
+                      : t("never"),
+                  })}
                 </span>
                 {source.connector_key === "upload" ? (
                   <Button
@@ -307,7 +318,7 @@ export default function SourcesPage() {
                     onClick={() => sync(source.id, source.name)}
                     loading={isSyncing}
                     disabled={!canAnalyze}
-                    title={canAnalyze ? "Sync this source" : "Analyst or admin access required"}
+                    title={canAnalyze ? t("syncTitle") : common("analystRequired")}
                   >
                     <RefreshCw />
                     {t("sync")}
@@ -323,14 +334,14 @@ export default function SourcesPage() {
         <div className="panel p-5">
           <div className="flex items-center gap-2">
             <Clock3 className="size-4 text-accent" />
-            <h2 className="font-display text-sm font-semibold text-slate-100">How ingestion is designed</h2>
+            <h2 className="font-display text-sm font-semibold text-slate-100">{t("designTitle")}</h2>
           </div>
           <div className="mt-4 space-y-3">
             {[
-              { step: "01", title: "Schedule", body: "An in-process APScheduler job runs when ENABLE_SCHEDULER=true. A self-hosted n8n workflow (infra/n8n) can trigger the same sync and pipeline through the key-protected internal API." },
-              { step: "02", title: "Fetch & normalize", body: "GDELT, the US Federal Register and RSS/Atom feeds have live connectors. Hybrid mode falls back to fixture replay and labels the run Fallback. Uploaded PDF/TXT/Markdown/HTML documents become signals too." },
-              { step: "03", title: "Parse & chunk", body: "Connector text is normalized, chunked with source context, and embedded for citation retrieval. Docling is optional." },
-              { step: "04", title: "Agent pipeline", body: "LangGraph extracts, maps, scores, drafts remediation, verifies, and runs one bounded evidence-repair loop when needed." },
+              { step: "01", title: t("step1Title"), body: t("step1Body") },
+              { step: "02", title: t("step2Title"), body: t("step2Body") },
+              { step: "03", title: t("step3Title"), body: t("step3Body") },
+              { step: "04", title: t("step4Title"), body: t("step4Body") },
             ].map((item) => (
               <div key={item.step} className="flex gap-3">
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-white/[0.02] font-mono text-[9px] text-muted-2">
@@ -347,14 +358,14 @@ export default function SourcesPage() {
         <div className="panel p-5">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="size-4 text-emerald-400" />
-            <h2 className="font-display text-sm font-semibold text-slate-100">Source health policy</h2>
+            <h2 className="font-display text-sm font-semibold text-slate-100">{t("healthTitle")}</h2>
           </div>
           <p className="mt-2 text-[10px] leading-relaxed text-muted">{t("ingestion")}</p>
           <div className="mt-4 space-y-2">
             {[
-              ["Healthy", "Last run succeeded; new signals are being ingested.", "bg-emerald-400"],
-              ["Degraded", "Cached results are in use; the next run is retried.", "bg-amber-400"],
-              ["Error", "The connector is failing; an analyst is notified.", "bg-rose-400"],
+              [t("healthy"), t("healthyBody"), "bg-emerald-400"],
+              [t("degraded"), t("degradedBody"), "bg-amber-400"],
+              [t("error"), t("errorBody"), "bg-rose-400"],
             ].map(([label, body, dot]) => (
               <div key={label} className="flex items-start gap-2 rounded-lg border border-border-soft bg-white/[0.015] p-2.5">
                 <span className={cn("mt-1 size-1.5 shrink-0 rounded-full", dot)} />
@@ -366,7 +377,7 @@ export default function SourcesPage() {
             ))}
           </div>
           <p className="mt-3 border-t border-border-soft pt-3 text-[9px] leading-relaxed text-muted-2">
-            {common("notLegalAdvice")} Raw evidence is always retained for review.
+            {common("notLegalAdvice")} {t("evidenceRetained")}
           </p>
         </div>
       </div>

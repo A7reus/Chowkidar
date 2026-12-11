@@ -87,14 +87,15 @@ const roles: Array<{
 ];
 
 const flow = [
-  { icon: ScanSearch, label: "Ingest" },
-  { icon: FileCheck2, label: "Extract" },
-  { icon: Waypoints, label: "Map" },
-  { icon: Fingerprint, label: "Verify" },
+  { icon: ScanSearch, key: "stepIngest" },
+  { icon: FileCheck2, key: "stepExtract" },
+  { icon: Waypoints, key: "stepMap" },
+  { icon: Fingerprint, key: "stepVerify" },
 ];
 
 export default function LoginPage() {
   const t = useTranslations("login");
+  const steps = useTranslations("dashboard");
   const router = useRouter();
   const token = useAuthStore((state) => state.token);
   const hydrated = useAuthStore((state) => state.hydrated);
@@ -118,7 +119,7 @@ export default function LoginPage() {
       await login(role);
       router.replace("/dashboard");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not sign in to the workspace.");
+      toast.error(error instanceof Error ? error.message : t("errorWorkspace"));
       setSelected(null);
     }
   };
@@ -126,14 +127,14 @@ export default function LoginPage() {
   const handlePasswordLogin = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!email.trim() || password.length < 8) {
-      toast.error("Enter your email and password (at least 8 characters).");
+      toast.error(t("errorCredentials"));
       return;
     }
     try {
       await loginWithPassword(email.trim(), password);
       router.replace("/dashboard");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not sign in.");
+      toast.error(error instanceof Error ? error.message : t("errorSignIn"));
     }
   };
 
@@ -152,7 +153,7 @@ export default function LoginPage() {
             </div>
             <div>
               <p className="font-display text-[15px] font-semibold tracking-tight text-white">Chowkidar</p>
-              <p className="text-[9px] uppercase tracking-[0.18em] text-muted-2">Risk intelligence workspace</p>
+              <p className="text-[9px] uppercase tracking-[0.18em] text-muted-2">{t("workspaceTagline")}</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -222,9 +223,9 @@ export default function LoginPage() {
                   </div>
                   <div className="mt-5 grid grid-cols-3 gap-2">
                     {[
-                      { value: "8", label: "open risks" },
-                      { value: "3", label: "critical" },
-                      { value: "4", label: "approvals" },
+                      { value: "8", label: t("metricOpenRisks") },
+                      { value: "3", label: t("metricCritical") },
+                      { value: "4", label: t("metricApprovals") },
                     ].map((metric) => (
                       <div key={metric.label} className="rounded-lg border border-border-soft bg-white/[0.02] px-2.5 py-2">
                         <p className="font-display text-lg font-semibold text-white">{metric.value}</p>
@@ -256,21 +257,21 @@ export default function LoginPage() {
                     ))}
                   </svg>
                   <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between rounded-md border border-border-soft bg-[#070f1b]/90 px-2 py-1.5">
-                    <span className="text-[8px] uppercase tracking-wider text-muted-2">Supply-chain graph</span>
-                    <span className="font-mono text-[8px] text-teal-300">8 suppliers</span>
+                    <span className="text-[8px] uppercase tracking-wider text-muted-2">{t("graphLabel")}</span>
+                    <span className="font-mono text-[8px] text-teal-300">{t("suppliersCount", { count: 8 })}</span>
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-2 border-t border-border-soft px-5 py-3">
-                <span className="text-[9px] uppercase tracking-[0.14em] text-muted-2">Agent flow</span>
+                <span className="text-[9px] uppercase tracking-[0.14em] text-muted-2">{t("agentFlow")}</span>
                 <div className="ml-auto flex items-center gap-1">
                   {flow.map((step, index) => {
                     const Icon = step.icon;
                     return (
-                      <React.Fragment key={step.label}>
+                      <React.Fragment key={step.key}>
                         <div className="flex items-center gap-1 rounded-md border border-border-soft bg-white/[0.02] px-1.5 py-1">
                           <Icon className="size-2.5 text-accent/70" />
-                          <span className="text-[8px] text-muted">{step.label}</span>
+                          <span className="text-[8px] text-muted">{steps(step.key)}</span>
                         </div>
                         {index < flow.length - 1 ? <ChevronRight className="size-2.5 text-muted-2" /> : null}
                       </React.Fragment>
@@ -352,11 +353,11 @@ export default function LoginPage() {
                     <div className="mt-5 rounded-lg border border-border-soft bg-[#060d18]/70 p-3">
                       <div className="flex items-center gap-2 text-[10px] text-muted">
                         <Check className="size-3 text-emerald-400" />
-                        Seeded demo accounts · no password required
+                        {t("seededAccounts")}
                       </div>
                       <div className="mt-1.5 flex items-center gap-2 text-[10px] text-muted">
                         <Check className="size-3 text-emerald-400" />
-                        Role-based access · human approval workflow
+                        {t("roleAccess")}
                       </div>
                     </div>
                   </>
@@ -424,8 +425,7 @@ export default function LoginPage() {
                 ) : (
                   <div className="mt-5 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-4">
                     <p className="text-xs leading-relaxed text-amber-100">
-                      This deployment has no active sign-in method. Set AUTH_MODE=supabase and
-                      configure the Supabase credentials on the API.
+                      {t("noSignInMethod")}
                     </p>
                   </div>
                 )}

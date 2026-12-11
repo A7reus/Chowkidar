@@ -1,12 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { useAuthStore } from "@/lib/auth/store";
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const t = useTranslations("shell");
   const hydrated = useAuthStore((state) => state.hydrated);
   const token = useAuthStore((state) => state.token);
   const user = useAuthStore((state) => state.user);
@@ -31,7 +33,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
           <div className="text-center">
             <p className="font-display text-sm font-semibold text-slate-100">Chowkidar</p>
             <p className="mt-1 text-[10px] uppercase tracking-[0.22em] text-muted">
-              Preparing your risk workspace
+              {t("preparing")}
             </p>
           </div>
         </div>
