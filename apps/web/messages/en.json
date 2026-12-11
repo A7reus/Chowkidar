@@ -193,7 +193,7 @@
     "eyebrow": "International AI Builders Congress 2026 · JusticeSphere AI",
     "headline": "See the risk. Approve the fix.",
     "subhead": "Chowkidar turns regulatory and supplier signals into a prioritized, evidence-backed remediation queue — with a human decision at the center.",
-    "featureStreams": "Two independent streams, one risk picture",
+    "featureStreams": "Six monitored streams, one risk picture",
     "featureEvidence": "Every finding is cited to the source",
     "featureApproval": "Automation proposes. People decide.",
     "caseEyebrow": "Demo case file",
@@ -550,7 +550,7 @@
     "statPrimary": "Primary regulatory",
     "statSignals": "Signals monitored",
     "introTitle": "Independent streams, live where the source allows.",
-    "introBody": "Bangladesh Bank circulars, EUR-Lex and the DHS UFLPA entity list are read from their public pages by the web-scraper connector; UFLPA signals are supporting evidence. GDELT news, the US Federal Register and the trade & labour RSS/Atom feeds have API or feed connectors. Live connectors run in hybrid mode. If a source cannot be read, the run falls back to labelled sample data and is never reported as a live sync. Uploaded documents arrive only through the upload dialog below.",
+    "introBody": "The web-scraper connector reads Bangladesh Bank circulars and the DHS UFLPA entity list from their public pages; the EUR-Lex page does not yet parse into bulletins, so its runs fall back to labelled sample data. UFLPA signals are supporting evidence. GDELT news, the US Federal Register and the trade & labour RSS/Atom feeds have API or feed connectors. Live connectors run in hybrid mode. If a source cannot be read, the run is labelled fallback and is never reported as a live sync. Uploaded documents arrive only through the upload dialog below.",
     "streamsCount": "{count, plural, one {# stream} other {# streams}}",
     "openSource": "Open source",
     "updated": "Updated {when}",
@@ -1068,7 +1068,7 @@
     "disclaimer": "Compliance risk intelligence, not legal advice. Every finding is a reviewable signal, not a legal determination.",
     "heroFacts": {
       "pipeline": "LangGraph nodes, one bounded repair loop",
-      "streams": "monitored streams with live connectors, plus document uploads",
+      "streams": "monitored streams, plus document uploads",
       "evals": "golden cases passing 5 metric gates",
       "roles": "roles; only approvers and admins can approve"
     },
@@ -1101,7 +1101,7 @@
       "title": "From signal to approved action, with the evidence attached",
       "body": "The pilot follows Padma Apparel Ltd., a fictional garment exporter in Gazipur selling to an EU buyer and a US buyer under a CSDDD and UFLPA scenario.",
       "steps": {
-        "watch": "Watch six streams: Bangladesh Bank, EUR-Lex and DHS UFLPA through a web-scraper connector, the live US Federal Register API, live GDELT news and seven government RSS/Atom feeds, plus uploaded documents and supplier lists.",
+        "watch": "Watch six streams: Bangladesh Bank and DHS UFLPA pages through a web scraper (EUR-Lex falls back to labelled samples for now), the live US Federal Register API, live GDELT news and seven government RSS/Atom feeds, plus uploaded documents and supplier lists.",
         "triage": "Triage each new signal against the company profile, and set aside off-profile documents with stated reasons.",
         "score": "Extract, map and score each relevant signal into a cited obligation and risk, using a transparent formula.",
         "verify": "Check that every quote appears verbatim in its source, with one bounded evidence-repair loop.",
