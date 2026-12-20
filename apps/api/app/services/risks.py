@@ -3,12 +3,12 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.audit import record_audit
-from app.core.auth import UserContext
+from app.core.auth import Role, UserContext
 from app.db.models import (
     AgentRun,
     Approval,
@@ -18,6 +18,7 @@ from app.db.models import (
     ReportRun,
     Risk,
     Signal,
+    User,
 )
 from app.schemas import (
     ActionCreateRequest,
@@ -37,6 +38,38 @@ from app.services.serializers import (
     risk_lineage_out,
     risk_list_item,
 )
+
+PRIORITY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+
+# Action statuses that only the approval workflow may set: an approval request
+# sets ``pending_approval``; an approver's decision sets ``approved``/``rejected``.
+WORKFLOW_ONLY_ACTION_STATUSES = frozenset({"pending_approval", "approved", "rejected"})
+# Work can start or finish only on an action a human approver has approved.
+APPROVED_ACTION_STATUSES = frozenset({"approved", "in_progress", "done"})
+# Columns that are NOT NULL; an explicit ``null`` for them is ignored.
+_REQUIRED_ACTION_FIELDS = frozenset({"status", "owner_role", "description"})
+
+
+class ActionTransitionError(ValueError):
+    """An action status change that would bypass the human approval step."""
+
+
+def check_action_transition(current: str, new: str) -> None:
+    """Refuse action status changes that would skip the human approver."""
+    if new == current:
+        return
+    if new in WORKFLOW_ONLY_ACTION_STATUSES:
+        raise ActionTransitionError(
+            f"Status '{new}' is set by the approval workflow, not by editing the action"
+        )
+    if current == "pending_approval":
+        raise ActionTransitionError("The action is awaiting a human approver's decision")
+    if new in {"in_progress", "done"} and current not in APPROVED_ACTION_STATUSES:
+        raise ActionTransitionError(
+            "Request approval first: work starts only after a human approver approves"
+        )
+    if new == "draft" and current not in {"draft", "rejected"}:
+        raise ActionTransitionError("Only a draft or rejected action can return to draft")
 
 
 def _risk_options():
@@ -98,7 +131,8 @@ async def list_risks(
         "score": Risk.score.desc(),
         "created_at": Risk.created_at.desc(),
         "updated_at": Risk.updated_at.desc(),
-        "priority": Risk.priority.asc(),
+        # Severity order, not alphabetical (which puts "low" before "medium").
+        "priority": case(PRIORITY_RANK, value=Risk.priority, else_=len(PRIORITY_RANK)).asc(),
     }.get(sort, Risk.score.desc())
     risks = list(
         (
@@ -257,7 +291,14 @@ async def update_action(
     action = await session.get(RemediationAction, action_id)
     if action is None:
         return None
-    updates = payload.model_dump(exclude_unset=True)
+    updates = {
+        field: value
+        for field, value in payload.model_dump(exclude_unset=True).items()
+        if not (value is None and field in _REQUIRED_ACTION_FIELDS)
+    }
+    previous_status = action.status
+    if payload.status is not None and "status" in updates:
+        check_action_transition(previous_status, payload.status)
     for field, value in updates.items():
         setattr(action, field, value)
     await session.flush()
@@ -270,6 +311,7 @@ async def update_action(
         payload={
             "risk_id": str(action.risk_id),
             "changed": sorted(updates),
+            "previous_status": previous_status,
             "status": action.status,
             "demo": True,
         },
@@ -308,6 +350,44 @@ async def update_risk_status(
     return risk_detail(risk)
 
 
+class NoApproverError(ValueError):
+    """No active approver can receive the approval request."""
+
+
+async def resolve_approver(session: AsyncSession, requested: str | None) -> str:
+    """Return the email of the active approver who should decide a request.
+
+    A named assignee must be an active approver or admin. Without one, the
+    request goes to the first active approver (by email), then to an admin.
+    """
+    deciders = (Role.APPROVER.value, Role.ADMIN.value)
+    if requested and requested.strip():
+        email = (
+            await session.execute(
+                select(User.email).where(
+                    func.lower(User.email) == requested.strip().lower(),
+                    User.is_active.is_(True),
+                    User.role.in_(deciders),
+                )
+            )
+        ).scalar_one_or_none()
+        if email is None:
+            raise NoApproverError("No active approver or admin has that email")
+        return email
+    for role in deciders:
+        email = (
+            await session.execute(
+                select(User.email)
+                .where(User.is_active.is_(True), User.role == role)
+                .order_by(User.email)
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if email is not None:
+            return email
+    raise NoApproverError("No active approver is configured for this workspace")
+
+
 async def request_approval(
     session: AsyncSession,
     risk_id: uuid.UUID,
@@ -333,11 +413,12 @@ async def request_approval(
     if existing is not None:
         return approval_out(existing, risk_title=risk.title, action_title=action.title)
 
+    assignee = await resolve_approver(session, payload.assigned_to)
     approval = Approval(
         risk_id=risk.id,
         action_id=action.id,
         requested_by=actor.email,
-        assigned_to=payload.assigned_to,
+        assigned_to=assignee,
         status="pending",
         extra={"note": payload.note, "demo": True},
     )

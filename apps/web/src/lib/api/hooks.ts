@@ -369,7 +369,6 @@ export function useRequestApproval(riskId: string) {
         method: "POST",
         body: {
           action_id: input.actionId,
-          assigned_to: "approver@chowkidar.demo",
           note: input.note ?? "Requested from the risk detail view.",
         },
       }),

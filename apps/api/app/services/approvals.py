@@ -9,7 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.audit import record_audit
 from app.core.auth import Role, UserContext
-from app.db.models import Approval
+from app.db.models import Approval, User
 from app.schemas import ApprovalOut
 from app.services import webhooks
 from app.services.serializers import approval_out
@@ -53,6 +53,30 @@ async def list_approvals(
     return [approval_out(approval) for approval in approvals], int(total)
 
 
+def approver_may_decide(actor_email: str, assigned_to: str, assignee_active: bool) -> bool:
+    """Whether an approver (not an admin) may decide an approval.
+
+    The assigned approver may always decide (emails compare case-insensitively).
+    An approval assigned to an address with no active account, for example a
+    seeded placeholder after accounts were re-provisioned, is open to any
+    approver so it cannot become undecidable.
+    """
+    if actor_email.strip().lower() == assigned_to.strip().lower():
+        return True
+    return not assignee_active
+
+
+async def _is_active_user(session: AsyncSession, email: str) -> bool:
+    found = (
+        await session.execute(
+            select(User.id)
+            .where(func.lower(User.email) == email.strip().lower(), User.is_active.is_(True))
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    return found is not None
+
+
 async def decide_approval(
     session: AsyncSession,
     approval_id: uuid.UUID,
@@ -66,14 +90,18 @@ async def decide_approval(
             select(Approval)
             .options(selectinload(Approval.risk), selectinload(Approval.action))
             .where(Approval.id == approval_id)
+            # Lock the row so two concurrent decisions cannot both succeed.
+            .with_for_update(of=Approval)
         )
     ).scalar_one_or_none()
     if approval is None:
         return None
     if approval.status != "pending":
         raise ValueError("Approval has already been decided")
-    if actor.role == Role.APPROVER and actor.email != approval.assigned_to:
-        raise PermissionError("This approval is assigned to a different approver")
+    if actor.role == Role.APPROVER:
+        assignee_active = await _is_active_user(session, approval.assigned_to)
+        if not approver_may_decide(actor.email, approval.assigned_to, assignee_active):
+            raise PermissionError("This approval is assigned to a different approver")
 
     approval.status = "approved" if decision == "approve" else "rejected"
     approval.decision = decision

@@ -262,17 +262,23 @@ class RiskListResponse(BaseModel):
 
 class ActionCreateRequest(BaseModel):
     title: str = Field(min_length=3, max_length=500)
-    description: str = ""
-    owner_role: str = "analyst"
+    description: str = Field(default="", max_length=5000)
+    owner_role: str = Field(default="analyst", min_length=1, max_length=64)
     due_date: date | None = None
     priority: PriorityLiteral = "medium"
 
 
 class ActionUpdateRequest(BaseModel):
+    """Fields an analyst may edit on a remediation action.
+
+    The statuses pending_approval, approved and rejected are set only by the
+    approval workflow, and work can start only after a human approver approves.
+    """
+
     status: ActionStatusLiteral | None = None
-    owner_role: str | None = None
+    owner_role: str | None = Field(default=None, min_length=1, max_length=64)
     due_date: date | None = None
-    description: str | None = None
+    description: str | None = Field(default=None, max_length=5000)
 
 
 class RiskUpdateRequest(BaseModel):
@@ -281,7 +287,9 @@ class RiskUpdateRequest(BaseModel):
 
 class ApprovalCreateRequest(BaseModel):
     action_id: uuid.UUID
-    assigned_to: str = "approver@chowkidar.demo"
+    # Email of an active approver (or admin). Omit it to assign the request to
+    # the workspace's active approver.
+    assigned_to: str | None = Field(default=None, max_length=255)
     note: str = Field(default="", max_length=2000)
 
 
