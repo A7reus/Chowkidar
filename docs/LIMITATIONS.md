@@ -321,6 +321,12 @@ of what they added:
   but this is not a substitute for a security review.
 - **No per-user audit of report downloads** beyond the authenticated request and
   standard application logs.
+- **Known dependency advisories (checked 2026-12-20 with `pip-audit` and
+  `pnpm audit`).** The pinned `litellm` has published advisories, but they
+  concern the LiteLLM proxy server, which Chowkidar does not run; the API only
+  imports the SDK. `orjson` has an advisory with no fixed release yet. All other
+  flagged packages are upgraded, or pinned through pnpm overrides for
+  transitive dev and build tools.
 
 ## 5. Operations
 
