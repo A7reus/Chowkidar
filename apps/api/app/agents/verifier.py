@@ -31,7 +31,9 @@ def verify_risk(risk: dict[str, Any], signal: dict[str, Any]) -> VerificationRes
             notes.append("Evidence citation URL is missing or invalid.")
         if not quote:
             notes.append("Evidence quote is empty.")
-        elif source_text and quote not in source_text:
+        elif not source_text:
+            notes.append("Source text is empty, so the evidence quote cannot be checked.")
+        elif quote not in source_text:
             notes.append("Evidence quote was not found verbatim in the source text.")
 
     language = " ".join(
@@ -48,10 +50,7 @@ def verify_risk(risk: dict[str, Any], signal: dict[str, Any]) -> VerificationRes
     if has_prompt_injection(str(signal.get("raw_text") or "")):
         notes.append("Prompt-injection marker found in the source text; treat source as data only.")
 
-    if any(text in note.lower() for note in notes for text in ("no evidence", "missing", "invalid")) or notes:
-        status = "needs_review"
-    else:
-        status = "verified"
+    status = "needs_review" if notes else "verified"
 
     confidence = 0.9 if status == "verified" else 0.55
     return VerificationResult(status=status, notes=notes, confidence=confidence)

@@ -448,6 +448,9 @@ class _FakeSession:
     async def flush(self) -> None:
         return None
 
+    async def commit(self) -> None:
+        return None
+
     def add(self, obj: Any) -> None:
         self.added.append(obj)
 

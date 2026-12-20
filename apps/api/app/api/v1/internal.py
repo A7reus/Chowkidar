@@ -23,7 +23,7 @@ from app.schemas import (
     PipelineRunResponse,
     SourceSyncResponse,
 )
-from app.services.pipeline import run_pipeline
+from app.services.pipeline import PipelineAlreadyRunning, run_pipeline
 from app.services.sources import sync_source
 
 AUTOMATION_ACTOR = UserContext(
@@ -115,6 +115,11 @@ async def internal_pipeline_run(
         result = await run_pipeline(
             session, AUTOMATION_ACTOR, source_ids=source_ids, mode=payload.mode
         )
+    except PipelineAlreadyRunning as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"message": "A pipeline run is already in progress.", "run_id": exc.run_id},
+        ) from exc
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

@@ -12,7 +12,7 @@ from datetime import UTC, date, datetime
 from typing import Any, Protocol, TypedDict, cast
 
 from langgraph.graph import END, StateGraph
-from sqlalchemy import select
+from sqlalchemy import case, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -90,6 +90,9 @@ PIPELINE_NODES: tuple[str, ...] = (
 )
 
 TERMINAL_EVENT = "done"
+# Signal statuses the pipeline has finished with: an obligation was extracted (or
+# the model found none), or triage set the signal aside.
+HANDLED_SIGNAL_STATUSES: tuple[str, ...] = ("processed", "not_applicable")
 
 
 @dataclass(frozen=True)
@@ -560,10 +563,21 @@ class PipelineRunner:
             if self.mode == "live"
             else self.settings.pipeline_max_signals
         )
+        # Unprocessed signals first, so a large sync cannot leave older signals
+        # behind a window filled with ones that already have an obligation or
+        # were set aside. The id breaks ties among signals from one sync.
+        already_handled = or_(
+            Signal.status.in_(HANDLED_SIGNAL_STATUSES),
+            exists().where(Obligation.signal_id == Signal.id),
+        )
         stmt = (
             select(Signal)
             .options(selectinload(Signal.source), selectinload(Signal.supplier))
-            .order_by(Signal.ingested_at.desc())
+            .order_by(
+                case((already_handled, 1), else_=0),
+                Signal.ingested_at.desc(),
+                Signal.id,
+            )
             .limit(limit)
         )
         source_ids = state.get("source_ids")
@@ -677,18 +691,29 @@ class PipelineRunner:
         candidates = [
             signal
             for signal in state.get("signals", [])
-            if not signal["has_obligation"] and (signal.get("triage") or {}).get("relevant", True)
+            if not signal["has_obligation"]
+            and signal.get("status") not in HANDLED_SIGNAL_STATUSES
+            and (signal.get("triage") or {}).get("relevant", True)
         ]
         extracted: list[dict[str, Any]] = []
         errors = list(state.get("errors", []))
+        no_obligation = 0
         for signal in candidates:
             obligation: ExtractedObligation | None = None
             if self.mode == "live" and self.llm.live_enabled:
                 try:
                     obligation = await self._live_extract(signal)
-                except (LLMUnavailable, ValueError) as exc:
+                except (LLMUnavailable, ValueError, TypeError) as exc:
                     errors.append(f"Live extraction fallback for {signal['external_id']}: {exc}")
-            if obligation is None:
+                    obligation = extract_mock(signal)
+                else:
+                    if obligation is None:
+                        # The model read the source and found no obligation. Do
+                        # not let the keyword mock invent one; record the result
+                        # so the signal is not sent to the model again.
+                        no_obligation += 1
+                        await self._mark_no_obligation(signal, state.get("trace_id"))
+            else:
                 obligation = extract_mock(signal)
             if obligation is not None:
                 extracted.append(obligation.model_dump(mode="json"))
@@ -697,7 +722,21 @@ class PipelineRunner:
             if candidates
             else "No new signals require extraction; the risk register is up to date."
         )
+        if no_obligation:
+            message += f" The model found no obligation in {no_obligation} signal(s)."
         return {"extracted": extracted, "errors": errors, "message": message}
+
+    async def _mark_no_obligation(self, signal: dict[str, Any], trace_id: str | None) -> None:
+        row = await self.session.get(Signal, uuid.UUID(signal["id"]))
+        if row is None:
+            return
+        row.status = "processed"
+        row.extra = {
+            **(row.extra or {}),
+            "extraction": {"obligation_found": False, "method": "llm", "trace_id": trace_id},
+        }
+        signal["status"] = "processed"
+        await self.session.flush()
 
     async def _live_extract(self, signal: dict[str, Any]) -> ExtractedObligation | None:
         user = (
@@ -711,10 +750,17 @@ class PipelineRunner:
         parsed, _result = await self.llm.complete_json(
             system=EXTRACTION_SYSTEM, user=user, purpose="extraction"
         )
-        items = parsed.get("obligations") or []
-        if not items:
+        items = parsed.get("obligations")
+        if items is None or items == []:
             return None
-        item = dict(items[0])
+        if not isinstance(items, list) or not isinstance(items[0], dict):
+            raise ValueError("extraction response 'obligations' is not a list of objects")
+        # The pipeline, not the model, owns these identifiers.
+        item = {
+            key: value
+            for key, value in items[0].items()
+            if key not in {"signal_id", "source_id", "signal_title"}
+        }
         return ExtractedObligation(
             signal_id=str(signal["id"]),
             source_id=str(signal["source_id"]),

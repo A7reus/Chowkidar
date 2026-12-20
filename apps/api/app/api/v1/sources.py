@@ -12,7 +12,7 @@ from app.core.ratelimit import rate_limit
 from app.db.models import Source
 from app.schemas import DocumentUploadResponse, SourceOut, SourceSyncResponse
 from app.services.document_upload import DocumentUploadError, ingest_document
-from app.services.pipeline import run_pipeline
+from app.services.pipeline import PipelineAlreadyRunning, run_pipeline
 from app.services.sources import list_sources, sync_source
 
 router = APIRouter(prefix="/sources", tags=["sources"])
@@ -136,6 +136,10 @@ async def upload_document(
                 session, user, source_ids=None, signal_ids=[signal.id], mode=mode
             )
             await session.commit()
+        except PipelineAlreadyRunning:  # the upload is already committed
+            response.pipeline_error = (
+                "A pipeline run is already in progress; run the pipeline again when it finishes."
+            )
         except Exception as exc:  # the upload is already committed
             await session.rollback()
             response.pipeline_error = f"Pipeline failed: {type(exc).__name__}"

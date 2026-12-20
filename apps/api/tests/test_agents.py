@@ -175,3 +175,9 @@ def test_verifier_matches_quote_after_whitespace_normalization() -> None:
     )
     result = verify_risk(risk, SIGNAL)
     assert result.status == "verified"
+
+
+def test_verifier_does_not_verify_a_quote_against_empty_source_text() -> None:
+    result = verify_risk(_grounded_risk(), {**SIGNAL, "raw_text": ""})
+    assert result.status == "needs_review"
+    assert any("cannot be checked" in note for note in result.notes)

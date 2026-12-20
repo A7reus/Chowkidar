@@ -40,6 +40,35 @@ class PipelineAlreadyRunning(RuntimeError):
         self.run_id = run_id
 
 
+# Serialises "is a run active?" with registering a new run, so two requests
+# cannot both pass the check before either run is open on the event bus.
+_start_lock = asyncio.Lock()
+
+
+async def _open_run(
+    session: AsyncSession,
+    actor: UserContext,
+    source_ids: list[uuid.UUID] | None,
+    mode: str,
+    signal_ids: list[uuid.UUID] | None = None,
+) -> AgentRun:
+    """Refuse if a run is active, else commit a new run row and open its stream.
+
+    One run at a time per process, for every entry point: the pipeline writes
+    to the shared risk register and the hosted LLM quota is small. The row is
+    committed first so a failed run is still recorded.
+    """
+    async with _start_lock:
+        active = pipeline_events.active_run_ids()
+        if active:
+            raise PipelineAlreadyRunning(active[0])
+        run = _new_run(actor, source_ids, mode, signal_ids)
+        session.add(run)
+        await session.commit()
+        pipeline_events.open(str(run.id))
+        return run
+
+
 def _new_run(
     actor: UserContext,
     source_ids: list[uuid.UUID] | None,
@@ -180,11 +209,9 @@ async def run_pipeline(
     Progress events are still published, so the run can be replayed from
     GET /pipeline/runs/{id}/events for a while after it finishes.
     """
-    run = _new_run(actor, source_ids, mode, signal_ids)
-    session.add(run)
-    await session.flush()
-    run_id = str(run.id)
-    pipeline_events.open(run_id)
+    run = await _open_run(session, actor, source_ids, mode, signal_ids)
+    run_uuid = run.id
+    run_id = str(run_uuid)
     sink = _bus_sink(run_id)
     try:
         result = await _execute(
@@ -196,11 +223,43 @@ async def run_pipeline(
             signal_ids=signal_ids,
             on_event=sink,
         )
-    except Exception:
-        _publish_done(run_id, run)
+    except Exception as exc:
+        # Discard the run's partial writes but keep a record of the failure:
+        # without this the caller's rollback would also remove the failed run
+        # row and its pipeline.failed audit entry.
+        error = run.error or f"{type(exc).__name__}: {exc}"
+        await session.rollback()
+        failed = await _record_failure(session, run_uuid, actor, error)
+        _publish_done(run_id, failed or run)
         raise
     _publish_done(run_id, run)
     return result
+
+
+async def _record_failure(
+    session: AsyncSession, run_uuid: uuid.UUID, actor: UserContext, error: str
+) -> AgentRun | None:
+    try:
+        row = await session.get(AgentRun, run_uuid)
+        if row is None:
+            return None
+        row.status = "failed"
+        row.error = error
+        row.finished_at = datetime.now(UTC)
+        await record_audit(
+            session,
+            actor=actor,
+            action="pipeline.failed",
+            entity_type="agent_run",
+            entity_id=str(row.id),
+            payload={"trace_id": row.trace_id, "error": error, "demo": True},
+        )
+        await session.commit()
+        return row
+    except Exception:  # noqa: BLE001 - never mask the original pipeline error
+        logger.exception("could not record failed pipeline run %s", run_uuid)
+        await session.rollback()
+        return None
 
 
 def _publish_done(run_id: str, run: AgentRun) -> None:
@@ -224,15 +283,8 @@ async def start_pipeline_run(
     One background run at a time per process: the pipeline writes to the
     shared register and the hosted LLM quota is small.
     """
-    active = pipeline_events.active_run_ids()
-    if active:
-        raise PipelineAlreadyRunning(active[0])
-
-    run = _new_run(actor, source_ids, mode)
-    session.add(run)
-    await session.commit()
+    run = await _open_run(session, actor, source_ids, mode)
     run_id = str(run.id)
-    pipeline_events.open(run_id)
     pipeline_events.publish(run_id, "queued", {"trace_id": run.trace_id, "requested_mode": mode})
 
     if session_factory is None:

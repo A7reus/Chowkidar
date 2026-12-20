@@ -31,19 +31,23 @@ async def run_scheduled_sync() -> dict[str, int]:
     keys = live_connector_keys()
     totals = {"sources": 0, "signals": 0, "failed": 0}
     async with AsyncSessionLocal() as session:
-        sources = list(
+        # Work from plain ids: a rollback after one failed source expires every
+        # loaded ORM object, and touching an expired attribute in an async
+        # session raises instead of lazily reloading.
+        targets = list(
             (
                 await session.execute(
-                    select(Source)
+                    select(Source.id, Source.stream_key)
                     .where(Source.connector_key.in_(keys))
                     .order_by(Source.name)
                 )
-            )
-            .scalars()
-            .all()
+            ).all()
         )
-        for source in sources:
+        for source_id, stream_key in targets:
             try:
+                source = await session.get(Source, source_id)
+                if source is None:
+                    continue
                 result = await sync_source(session, source, SYSTEM_ACTOR)
                 await session.commit()
                 totals["sources"] += 1
@@ -53,7 +57,7 @@ async def run_scheduled_sync() -> dict[str, int]:
             except Exception:
                 await session.rollback()
                 totals["failed"] += 1
-                logger.exception("scheduled sync failed for %s", source.stream_key)
+                logger.exception("scheduled sync failed for %s", stream_key)
     logger.info(
         "scheduled sync complete: sources=%s signals=%s failed=%s",
         totals["sources"],
