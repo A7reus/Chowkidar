@@ -116,14 +116,15 @@ Next: record video, confirm design/team facts, rotate the database password, the
 
 ## 5. Runtime prompt versions
 
-The runtime prompts live in `apps/api/app/agents/prompts.py`, not in separate markdown files. `PROMPT_VERSION = 2026-10-23.1`.
+The runtime prompts live in `apps/api/app/agents/prompts.py`, not in separate markdown files. `PROMPT_VERSION = 2026-12-10.1` (this table was first written at `2026-10-23.1`; model routing is in `app/agents/llm.py` `model_for_purpose`).
 
-| Agent | Prompt constant | Version | Model (live mode) | Last eval |
-|---|---|---|---|---|
-| Extractor | `EXTRACTION_SYSTEM` | 2026-10-23.1 | Gemini 3.5 Flash, fallback Groq | 13/13 golden cases |
-| Remediation planner | `REMEDIATION_SYSTEM` | 2026-10-23.1 | Groq `gpt-oss-120b`, fallback Gemini 3.5 Flash | 13/13 |
-| Evidence verifier | `VERIFIER_SYSTEM` | 2026-10-23.1 | Gemini Pro slot (3.5 Flash default), fallback Gemini 3.5 Flash | 13/13 deterministic gates |
-| Rationale writer | `RATIONALE_SYSTEM` | 2026-10-23.1 | Groq `gpt-oss-120b`, fallback Gemini 3.5 Flash | 13/13 |
+| Agent | Prompt constant | Model (live mode, cloud routing) | Last eval |
+|---|---|---|---|
+| Triage (borderline signals only) | `TRIAGE_SYSTEM` | Groq `gpt-oss-120b`, fallback Gemini 3.5 Flash | Not benchmarked |
+| Extractor | `EXTRACTION_SYSTEM` | Gemini 3.5 Flash, fallback Groq | 13/13 golden cases (mock path) |
+| Evidence verifier | `VERIFIER_SYSTEM` | Gemini Pro slot (3.5 Flash default), fallback Gemini 3.5 Flash | 13/13 deterministic gates |
+| Rationale writer | `RATIONALE_SYSTEM` | Gemini 3.5 Flash, fallback Groq | 13/13 (mock path) |
+| Remediation planner | `REMEDIATION_SYSTEM` (defined, not called) | None: remediation actions are always drafted by the deterministic template in `app/agents/mock.py` | 13/13 (template) |
 
 The deterministic mock path (`app/agents/mock.py`) is the default for the demo and is what produced the verified 13/13 result. Hybrid mode was smoke-tested locally with Gemini 3.5 Flash and Groq; live models are not benchmarked by the golden set. The verifier now routes unresolved risks through one bounded repair cycle before persistence.
 

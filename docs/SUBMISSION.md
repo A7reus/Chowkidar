@@ -21,8 +21,9 @@ connectors. Bangladesh Bank, EUR-Lex and DHS/UFLPA pages are read by the
 `web_scraper` connector (DOM + Playwright); when a page cannot be read it returns
 built-in sample bulletins labelled `fixture_fallback`, never `live` (PR #22). An
 `rss` connector reads seven government RSS/Atom feeds; its source was added to
-the hosted pilot on 2026-12-12 with `apps/api/scripts/ensure_sources.py` and has
-not synced there yet. The hosted database has 7 sources, including RSS/Atom and
+the hosted pilot on 2026-12-12 with `apps/api/scripts/ensure_sources.py`; as of
+2026-12-20 the scheduler syncs it live (85 signals), and the pipeline has not been
+run over those signals. The hosted database has 7 sources, including RSS/Atom and
 uploaded documents. All connectors dedupe and run under
 a deployed scheduler, and the seeded demo signals are fixture excerpts. A
 rate-limited GDELT run is labelled `fixture_fallback`, never reported as a
@@ -202,7 +203,7 @@ Pilot with an RMG exporter and a compliance reviewer; monitor hosted provider re
 - Reports use Postgres on the hosted API, with private Supabase Storage as an optional adapter. Local `/tmp` reports are not durable.
 - Rate limits are process-local; browser tokens are in local storage rather than HttpOnly cookies. The Supabase database password is weak but is accepted for this zero-real-user pilot; it is not a submission blocker and must be rotated before any real-user deployment.
 - Netlify is primary; the Vercel secondary fallback has DNS variability on some networks. Use the documented edge-IP workaround or a custom domain if the fallback is needed.
-- BGE-M3, Docling, RAGAS, Phoenix, Neo4j, n8n, webhooks, Ollama and llama.cpp are optional and not on the hosted pilot path. llama.cpp has no recorded benchmark yet.
+- BGE-M3, RAGAS, Neo4j, n8n, webhooks, Ollama and llama.cpp are optional and not on the hosted pilot path. llama.cpp has no recorded benchmark yet. Docling and Phoenix are not wired in.
 - Live pipeline progress (SSE) uses an in-process event bus and is correct only with a single API instance.
 - Golden set is small and synthetic (13 cases, `golden-set-v2`). No real exporter data or accuracy benchmark. No customer interviews, LOIs, design partners, or revenue; the validation evidence log is at zero.
 - No legal/compliance advisor reviewed the content. No legal advice is provided; every finding is a reviewable signal.
@@ -244,7 +245,7 @@ Pilot with an RMG exporter and a compliance reviewer; monitor hosted provider re
 - [x] Claude Code used as an MCP host for `chowkidar-risk`, `chowkidar-evidence`, `chowkidar-warehouse` and Fetch through the project `.mcp.json`.
 - [x] n8n workflow and signed webhooks executed locally (see [`AUTOMATION.md`](AUTOMATION.md)); not enabled on the hosted pilot.
 - [ ] llama.cpp benchmark log recorded (`make test-llamacpp`).
-- [x] RSS/Atom and uploads sources added to the hosted pilot on 2026-12-12 with `apps/api/scripts/ensure_sources.py` (no reset needed); the RSS source has not synced there yet.
+- [x] RSS/Atom and uploads sources added to the hosted pilot on 2026-12-12 with `apps/api/scripts/ensure_sources.py` (no reset needed); the scheduler has since synced the RSS source live (85 signals as of 2026-12-20).
 - [x] Validation kit with interview guide, LOI template, pricing hypotheses, and an honest zero-evidence log.
 - [x] Design artifact [`DESIGN.md`](DESIGN.md) with wireframes, flows, tokens, and accessibility notes.
 - [x] Two-to-three-minute captioned walkthrough recorded locally at [`docs/assets/demo-walkthrough.mp4`](assets/demo-walkthrough.mp4); upload package in [`DEMO_VIDEO.md`](DEMO_VIDEO.md).
@@ -314,7 +315,7 @@ session is not available in this environment.
 
 **Public Summary**
 
-Chowkidar is a working, deployed compliance risk sentinel for export supply chains. It watches regulatory and supplier-risk streams, extracts cited obligations, maps them to a company's suppliers and controls, scores the resulting risk deterministically, and drafts owned remediation actions. A human approver must sign off before material action, and every material mutation writes a hash-chained audit event. The hosted pilot exposes six labelled streams (US Federal Register and GDELT live API connectors; Bangladesh Bank, EUR-Lex and UFLPA through a web scraper with labelled fallback; seven government RSS/Atom feeds, added on 2026-12-12 and not yet synced there) plus uploaded documents, relevance triage, contextual and Graph RAG retrieval, Supabase email/password authentication, durable Postgres reports, a source-to-risk lineage view, live pipeline progress, and a public status page. Three read-only MCP servers, document and supplier import, an optional Neo4j backend, and webhook/n8n automation are built and tested; the automation and Neo4j were verified locally only. A deterministic thirteen-case golden set exercises every seeded signal. It is a single-workspace production pilot with synthetic data, not a commercial multi-tenant platform, and it does not provide legal advice.
+Chowkidar is a working, deployed compliance risk sentinel for export supply chains. It watches regulatory and supplier-risk streams, extracts cited obligations, maps them to a company's suppliers and controls, scores the resulting risk deterministically, and drafts owned remediation actions. A human approver must sign off before material action, and every material mutation writes a hash-chained audit event. The hosted pilot exposes six labelled streams (US Federal Register and GDELT live API connectors; Bangladesh Bank, EUR-Lex and UFLPA through a web scraper with labelled fallback; seven government RSS/Atom feeds, added on 2026-12-12 and synced live by the scheduler) plus uploaded documents, relevance triage, contextual and Graph RAG retrieval, Supabase email/password authentication, durable Postgres reports, a source-to-risk lineage view, live pipeline progress, and a public status page. Three read-only MCP servers, document and supplier import, an optional Neo4j backend, and webhook/n8n automation are built and tested; the automation and Neo4j were verified locally only. A deterministic thirteen-case golden set exercises every seeded signal. It is a single-workspace production pilot with synthetic data, not a commercial multi-tenant platform, and it does not provide legal advice.
 
 **Problem Statement**
 

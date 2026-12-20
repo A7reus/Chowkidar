@@ -133,3 +133,17 @@ def test_gdelt_query_text_does_not_count_as_relevance() -> None:
     result = triage_rules(signal, PROFILE)
     assert not result.relevant
     assert not any("forced labour" in reason for reason in result.reasons)
+
+
+@pytest.mark.parametrize(
+    ("title", "off_profile"),
+    [
+        ("Schedules of controlled substances: placement of a drug in schedule I", True),
+        ("Placement in Schedule IV of the Controlled Substances Act", True),
+        ("Customs rate schedule includes new apparel tariff lines", False),
+        ("Harmonized tariff schedule implementation for textiles", False),
+    ],
+)
+def test_short_schedule_terms_match_whole_words(title: str, off_profile: bool) -> None:
+    result = triage_rules(_signal(title), PROFILE)
+    assert any("off-profile" in reason or "schedule" in reason for reason in result.reasons) == off_profile

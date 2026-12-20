@@ -102,7 +102,12 @@ def _risk_payload(risk: Risk) -> dict[str, Any]:
                 "decision": approval.decision,
                 "rationale": approval.rationale,
             }
-            for approval in risk.approvals
+            # Newest first, so the report's "Human decision" line is the latest one.
+            for approval in sorted(
+                risk.approvals,
+                key=lambda item: item.decided_at or item.created_at,
+                reverse=True,
+            )
         ],
     }
 

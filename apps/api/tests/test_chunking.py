@@ -61,3 +61,23 @@ def test_text_without_headings_still_produces_one_section() -> None:
         citation_label="GDELT — Port strike",
     )
     assert [chunk.section_path for chunk in chunks] == ["Body"]
+
+
+def test_fixed_size_fallback_overlaps_and_terminates(monkeypatch) -> None:
+    import builtins
+
+    from app.rag.chunking import split_text
+
+    real_import = builtins.__import__
+
+    def no_llama_index(name, *args, **kwargs):
+        if name.startswith("llama_index"):
+            raise ImportError("simulated: llama_index unavailable")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_llama_index)
+    text = "".join(chr(ord("a") + i % 26) for i in range(2500))
+    chunks = split_text(text, max_chars=1000, overlap=100)
+    assert [len(chunk) for chunk in chunks] == [1000, 1000, 700]
+    assert chunks[0][-100:] == chunks[1][:100]
+    assert chunks[1][-100:] == chunks[2][:100]

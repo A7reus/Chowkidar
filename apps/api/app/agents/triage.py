@@ -73,6 +73,10 @@ OBLIGATION_TERMS: dict[str, float] = {
 OFF_PROFILE_TERMS: tuple[str, ...] = (
     "controlled substances",
     "schedule i",
+    "schedule ii",
+    "schedule iii",
+    "schedule iv",
+    "schedule v",
     "semiconductor",
     "cut flowers",
     "chrysanthemum",
@@ -135,7 +139,11 @@ class TriageResult:
 
 
 def _contains(text: str, term: str) -> bool:
-    return re.search(rf"\b{re.escape(term)}", text) is not None
+    # Terms match as word prefixes ("semiconductor" also matches
+    # "semiconductors"), except that a short final word must match whole, so
+    # "schedule i" does not match "schedule includes".
+    tail = r"\b" if len(term.split()[-1]) <= 2 else ""
+    return re.search(rf"\b{re.escape(term)}{tail}", text) is not None
 
 
 # Older GDELT signals carry the connector's search query in their text; it says

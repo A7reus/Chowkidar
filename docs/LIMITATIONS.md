@@ -70,7 +70,9 @@ of what they added:
 - **RSS/Atom feeds are general newsrooms.** The seven government feeds are not
   curated compliance feeds, so many items are irrelevant and are left to triage.
   The RSS source was added to the hosted pilot on 2026-12-12 with
-  `scripts/ensure_sources.py` and has not synced there yet.
+  `scripts/ensure_sources.py`. As of 2026-12-20 the hosted scheduler syncs it
+  live (85 signals); the pipeline has not been run over those signals, so the
+  hosted register still holds the 8 seeded risks.
 - **Document upload reads text only.** PDF (text layer only, no OCR), TXT,
   Markdown and HTML. Original files are not stored, long documents are
   truncated at `DOCUMENT_UPLOAD_MAX_CHARS`, and supplier linking is an exact
@@ -215,8 +217,10 @@ of what they added:
   pilot.
 - **Document ingestion is basic.** `POST /api/v1/sources/uploads` turns one
   uploaded PDF, TXT, Markdown or HTML file into a signal with evidence chunks.
-  PDFs need a text layer (no OCR), DOCX is not supported, and Docling is not on
-  the demo path.
+  PDFs need a text layer (no OCR; parsed with pypdf), DOCX is not supported,
+  and Docling is not used by any code path. An uploaded document has no public
+  URL, so the verifier cannot confirm its citation and risks drawn from uploads
+  are persisted as `needs_review`.
 - **The company, suppliers, seeded signals, and quotes are synthetic.** They are
   not allegations about real entities. The product labels the seeded data as a
   demo. Live Federal Register/GDELT rows are real public documents but are
@@ -292,7 +296,7 @@ of what they added:
   vectors) is the local default; the hosted pilot uses `gemini-embedding-001`
   (`EMBEDDING_MODE=api`). BGE-M3 and a cross-encoder reranker are optional and
   not benchmarked; reranking is lexical.
-- **RAGAS, Phoenix, and Docling are optional and not on the demo path.**
+- **RAGAS is optional and not on the demo path; Phoenix and Docling are not wired in.** The `rag` extra still lists Docling, but no code calls it, and no code reads the Phoenix settings.
 - **No model cost/latency benchmark** for live mode, and no per-provider
   reliability history.
 - **The verifier reduces risk; it does not prove correctness.** A human remains
