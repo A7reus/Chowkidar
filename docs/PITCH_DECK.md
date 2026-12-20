@@ -120,7 +120,7 @@ Visual: risk detail crop + audit verify card + report page.
 - 13/13 golden cases on the deterministic path.
 - Five gates: extraction accuracy, citation coverage, verifier pass rate,
   no-legal-advice rate, priority agreement.
-- 470 API tests (3 environment-dependent skips), 32 web unit tests, local
+- 542 API tests (3 environment-dependent skips), 41 web unit tests, local
   Playwright smoke, and hosted production Playwright QA; Ruff/Pyright/ESLint/tsc
   clean.
 - Honest limitation: small synthetic set; not a legal benchmark; live models and

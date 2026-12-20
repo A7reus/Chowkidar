@@ -80,7 +80,7 @@ The demo follows **Padma Apparel Ltd.**, a fictional ready-made-garment exporter
 | MCP used | Official **Fetch MCP server** over stdio, called by the API (`POST /signals/{id}/enrich`); also registered in `.mcp.json` for MCP hosts | Built and integration-tested; also called from Claude Code |
 | Automation | Signed outbound webhooks (`risk.created`, `approval.decided`, `pipeline.completed`); key-protected `/api/v1/internal` routes; an n8n sync-and-run workflow ([docs](docs/AUTOMATION.md)) | Executed locally with the n8n CLI; **off on the hosted pilot** |
 | Guardrails | Verbatim-quote verifier, prohibited legal-advice phrases, prompt-injection markers, PII redaction before any LLM call, role-gated mutations | Built |
-| Evals | 13-case golden set with 5 metric gates (13/13), paraphrase retrieval MRR, 469 API tests (2 skipped), 32 web unit tests, Playwright e2e | Built. CI runs lint, types, pytest, Vitest and the web build; the golden set (`make evals`), `make retrieval-eval` and Playwright e2e run locally |
+| Evals | 13-case golden set with 5 metric gates (13/13), paraphrase retrieval MRR, 542 API tests (3 environment-dependent skips), 41 web unit tests, Playwright e2e | Built. CI runs lint, types, pytest, Vitest and the web build; the golden set (`make evals`), `make retrieval-eval` and Playwright e2e run locally |
 | Data | Postgres system of record, **DuckDB** OLAP warehouse with Parquet export and anomaly detection ([docs](docs/WAREHOUSE.md)), APScheduler ingestion | Built, deployed |
 
 The base system was generated from a single master prompt ([`prompts/MASTER_PROMPT.md`](prompts/MASTER_PROMPT.md)). Later changes are logged in [`docs/BUILD_LOG.md`](docs/BUILD_LOG.md).
