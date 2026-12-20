@@ -70,7 +70,9 @@ of what they added:
 - **RSS/Atom feeds are general newsrooms.** The seven government feeds are not
   curated compliance feeds, so many items are irrelevant and are left to triage.
   The RSS source was added to the hosted pilot on 2026-12-12 with
-  `scripts/ensure_sources.py` and has not synced there yet.
+  `scripts/ensure_sources.py`. As of 2026-12-20 the hosted scheduler syncs it
+  live (85 signals); the pipeline has not been run over those signals, so the
+  hosted register still holds the 8 seeded risks.
 - **Document upload reads text only.** PDF (text layer only, no OCR), TXT,
   Markdown and HTML. Original files are not stored, long documents are
   truncated at `DOCUMENT_UPLOAD_MAX_CHARS`, and supplier linking is an exact
