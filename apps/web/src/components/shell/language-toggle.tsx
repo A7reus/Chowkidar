@@ -4,6 +4,7 @@ import { Languages } from "lucide-react";
 import { useLocale } from "next-intl";
 import * as React from "react";
 
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 function persistLocale(locale: "en" | "bn") {
@@ -46,16 +47,20 @@ export function LanguageToggle({ className }: { className?: string }) {
   );
 }
 
-export function ToggleLanguageItem() {
+/**
+ * Menu item that switches the UI language. The item itself handles selection
+ * (click, Enter or Space), so there is no nested interactive control. The
+ * label is the target language's own name for itself.
+ */
+export function LanguageMenuItem() {
   const locale = useLocale();
   return (
-    <button
-      type="button"
-      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-200 outline-none transition-colors hover:bg-white/[0.06]"
-      onClick={() => persistLocale(locale === "en" ? "bn" : "en")}
+    <DropdownMenuItem
+      lang={locale === "en" ? "bn" : "en"}
+      onSelect={() => persistLocale(locale === "en" ? "bn" : "en")}
     >
       <Languages className="size-4 text-muted" />
       {locale === "en" ? "বাংলায় দেখুন" : "View in English"}
-    </button>
+    </DropdownMenuItem>
   );
 }

@@ -409,3 +409,48 @@ export async function streamPipelineRun(
   }
   return { ended: "closed", lastEventId: parser.lastEventId ?? lastEventId ?? null };
 }
+
+export type ResumeOptions = Omit<StreamOptions, "lastEventId"> & {
+  maxAttempts?: number;
+  /** Wait between attempts; defaults to no wait (the hook passes an abortable sleep). */
+  backoff?: (attempt: number) => Promise<void>;
+};
+
+/**
+ * Follow a run's event stream, reconnecting with Last-Event-ID after a dropped
+ * connection so the API replays only the events that were missed. The id of
+ * each SSE frame is the event's `seq`, so it is tracked from every event the
+ * caller sees, including events read before the connection failed.
+ *
+ * Returns the `done` event, or null when the stream is unavailable, closed
+ * early, refused (4xx) or kept failing; the caller then falls back to polling.
+ */
+export async function followPipelineStream(
+  runId: string,
+  { signal, onEvent, fetchImpl, maxAttempts = 3, backoff }: ResumeOptions,
+): Promise<PipelineEvent | null> {
+  let lastEventId: string | null = null;
+  let doneEvent: PipelineEvent | null = null;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      const result = await streamPipelineRun(runId, {
+        signal,
+        lastEventId,
+        fetchImpl,
+        onEvent: (event) => {
+          if (typeof event.seq === "number") lastEventId = String(event.seq);
+          if (event.type === "done") doneEvent = event;
+          onEvent(event);
+        },
+      });
+      lastEventId = result.lastEventId ?? lastEventId;
+      // "unavailable" or an early close: no live history here.
+      return result.ended === "done" ? doneEvent : null;
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) return null;
+      if (attempt + 1 < maxAttempts) await backoff?.(attempt);
+    }
+  }
+  return null;
+}

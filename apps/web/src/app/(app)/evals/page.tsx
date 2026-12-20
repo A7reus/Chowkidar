@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/table";
 import { useEvals, useMeta, useRunEvals } from "@/lib/api/hooks";
 import type { EvalCaseResult, EvalSummary } from "@/lib/api/types";
+import { useErrorMessage } from "@/lib/api/use-error-message";
 import { usePermissions } from "@/lib/auth/store";
 import { cn, formatDate, formatPercent, titleCase } from "@/lib/utils";
 
@@ -68,6 +69,7 @@ function MetricCard({ metric }: { metric: Metric }) {
         </div>
         <span className={cn("flex items-center gap-1 text-[9px]", passing ? "text-emerald-300" : "text-amber-300")}>
           {passing ? <CheckCircle2 className="size-3" /> : <AlertTriangle className="size-3" />}
+          <span className="sr-only">{passing ? t("pass") : t("fail")}:</span>
           {t("gate", { percent: Math.round(metric.gate * 100) })}
         </span>
       </div>
@@ -141,24 +143,36 @@ function ModelStack({ summary }: { summary: EvalSummary }) {
   const t = useTranslations("evals");
   const meta = useMeta();
   const live = meta.data?.llm_mode === "live";
+  // The API does not report which cloud models a deployment calls, so name the
+  // mode rather than a model the deployment may not use.
+  const model = live ? t("modelConfigured") : t("modelMock");
+  const embeddingMode = meta.data?.embedding_mode;
+  const embeddings =
+    embeddingMode === "live"
+      ? t("embeddingsLocal")
+      : embeddingMode === "api"
+        ? t("embeddingsApi")
+        : embeddingMode === "mock"
+          ? t("embeddingsMock")
+          : "—";
   const stack = [
     {
       role: t("roleExtraction"),
-      model: "Gemini Flash",
+      model,
       note: t("noteExtraction"),
       icon: ScanText,
       tone: "border-sky-400/20 bg-sky-400/10 text-sky-300",
     },
     {
       role: t("roleClassification"),
-      model: "Groq GPT-OSS 120B",
+      model,
       note: t("noteClassification"),
       icon: BrainCircuit,
       tone: "border-violet-400/20 bg-violet-400/10 text-violet-300",
     },
     {
       role: t("roleVerification"),
-      model: "Gemini Pro",
+      model,
       note: t("noteVerification"),
       icon: BadgeCheck,
       tone: "border-teal-400/20 bg-teal-400/10 text-teal-300",
@@ -203,7 +217,7 @@ function ModelStack({ summary }: { summary: EvalSummary }) {
       <div className="mt-3 rounded-lg border border-border-soft bg-[#060d18]/60 p-2.5">
         <div className="flex items-center justify-between text-[9px]">
           <span className="text-muted-2">{t("retrieval")}</span>
-          <span className="font-mono text-[8px] text-slate-300">BGE-M3 + pgvector + FTS</span>
+          <span className="font-mono text-[8px] text-slate-300">{t("retrievalValue", { embeddings })}</span>
         </div>
         <div className="mt-1 flex items-center justify-between text-[9px]">
           <span className="text-muted-2">{t("goldenSet")}</span>
@@ -221,6 +235,7 @@ function ModelStack({ summary }: { summary: EvalSummary }) {
 }
 
 export default function EvalsPage() {
+  const errorMessage = useErrorMessage();
   const t = useTranslations("evals");
   const nav = useTranslations("nav");
   const { canViewEvals } = usePermissions();
@@ -305,7 +320,7 @@ export default function EvalsPage() {
       },
       onError: (error) => {
         toast.error(t("runFailed"), {
-          description: error instanceof Error ? error.message : undefined,
+          description: errorMessage(error),
         });
       },
     });
@@ -448,7 +463,10 @@ export default function EvalsPage() {
                   ) : (
                     <XCircle className="mt-0.5 size-3.5 shrink-0 text-rose-400" />
                   )}
-                  <span className="text-[10px] leading-relaxed text-slate-300">{label}</span>
+                  <span className="text-[10px] leading-relaxed text-slate-300">
+                    <span className="sr-only">{passing ? t("pass") : t("fail")}: </span>
+                    {label}
+                  </span>
                 </div>
               ))}
             </div>

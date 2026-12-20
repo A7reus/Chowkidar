@@ -39,11 +39,21 @@ import {
   usePipelineRuns,
   useWarehouseInsights,
 } from "@/lib/api/hooks";
+import { useErrorMessage } from "@/lib/api/use-error-message";
 import { useLivePipelineRun, type LiveRunOutcome } from "@/lib/api/use-live-pipeline";
 import { useAuthStore, usePermissions } from "@/lib/auth/store";
 import { formatDate, formatPercent } from "@/lib/utils";
 
+/** Greeting for the viewer's local time of day (the page renders client-side). */
+function greetingKey() {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) return "greetingMorning" as const;
+  if (hour >= 12 && hour < 18) return "greetingAfternoon" as const;
+  return "greetingEvening" as const;
+}
+
 export default function DashboardPage() {
+  const errorMessage = useErrorMessage();
   const t = useTranslations("dashboard");
   const common = useTranslations("common");
   const nav = useTranslations("nav");
@@ -62,11 +72,11 @@ export default function DashboardPage() {
           outcome.errorCount > 0
             ? lt("reviewItems", { count: outcome.errorCount })
             : outcome.traceId
-              ? `Trace ${outcome.traceId.slice(0, 16)}`
+              ? t("traceId", { id: outcome.traceId.slice(0, 16) })
               : undefined,
       });
     },
-    [lt],
+    [lt, t],
   );
   const livePipeline = useLivePipelineRun(onFinished);
 
@@ -89,7 +99,7 @@ export default function DashboardPage() {
   const run = (mode: "mock" | "live") => {
     livePipeline.start(mode).catch((error: unknown) => {
       toast.error(lt("statusFailed"), {
-        description: error instanceof Error ? error.message : undefined,
+        description: errorMessage(error),
       });
     });
   };
@@ -98,7 +108,7 @@ export default function DashboardPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow={`${nav("overview")} · ${company}`}
-        title={`${t("greeting")}, ${firstName}.`}
+        title={t(greetingKey(), { name: firstName })}
         description={t("subtitle")}
       >
         <Button variant="secondary" asChild>
@@ -243,8 +253,7 @@ export default function DashboardPage() {
       </div>
 
       <p className="px-1 text-[10px] leading-relaxed text-muted-2">
-        {common("notLegalAdvice")} Evidence remains reviewable at the source, and every
-        material action is written to the audit trail.
+        {common("notLegalAdvice")} {t("footerNote")}
       </p>
     </div>
   );

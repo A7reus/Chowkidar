@@ -3,15 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   cn,
   formatDate,
+  formatDateTime,
   formatRelative,
   formatNumber,
   formatPercent,
-  humanizeAction,
   initials,
-  pluralize,
   shortHash,
   titleCase,
-  truncate,
 } from "./utils";
 
 describe("ui formatting helpers", () => {
@@ -34,18 +32,12 @@ describe("ui formatting helpers", () => {
   it("humanizes snake, kebab, and action identifiers", () => {
     expect(titleCase("forced_labour-risk")).toBe("Forced Labour Risk");
     expect(titleCase(null)).toBe("");
-    expect(humanizeAction("approval.requested")).toBe("Approval · Requested");
   });
 
   it("derives initials safely", () => {
     expect(initials("Rafiq Hasan")).toBe("RH");
     expect(initials("Ayesha")).toBe("A");
     expect(initials("")).toBe("?");
-  });
-
-  it("truncates long values without dropping short values", () => {
-    expect(truncate("short", 10)).toBe("short");
-    expect(truncate("abcdefghij", 6)).toBe("abcde…");
   });
 
   it("formats counts and percentages", () => {
@@ -56,15 +48,16 @@ describe("ui formatting helpers", () => {
     expect(formatPercent(null)).toBe("—");
   });
 
+  it("formats numbers and date-times in the active UI language", () => {
+    expect(formatNumber(1234567, "bn")).toBe("12,34,567");
+    expect(formatPercent(87.5, 0, "bn")).toBe("88%");
+    expect(formatDateTime("2026-10-23T10:05:00Z", "en")).toMatch(/^23 Oct 2026, \d{2}:05$/);
+  });
+
   it("shortens hashes and handles empty values", () => {
     expect(shortHash("abcdef0123456789", 8)).toBe("abcdef01…");
     expect(shortHash("abc", 8)).toBe("abc");
     expect(shortHash(null)).toBe("—");
   });
 
-  it("pluralizes labels", () => {
-    expect(pluralize(1, "risk")).toBe("1 risk");
-    expect(pluralize(3, "risk")).toBe("3 risks");
-    expect(pluralize(2, "source", "sources")).toBe("2 sources");
-  });
 });

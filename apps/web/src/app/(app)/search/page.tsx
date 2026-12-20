@@ -262,6 +262,15 @@ export default function SearchPage() {
   );
   const [graphMode, setGraphMode] = React.useState(searchParams.get("graph") !== "0");
 
+  // The header search pushes /search?q=… while this page is already mounted:
+  // follow the URL when its query changes (adjusting state during render).
+  const [urlQuery, setUrlQuery] = React.useState(initialQuery);
+  if (initialQuery !== urlQuery) {
+    setUrlQuery(initialQuery);
+    setInput(initialQuery);
+    if (initialQuery.trim().length >= 2) setSubmitted(initialQuery.trim());
+  }
+
   const plainSearch = useSearch(submitted, !graphMode);
   const graphSearch = useGraphSearch(submitted, graphMode);
   const search = graphMode ? graphSearch : plainSearch;
@@ -322,6 +331,7 @@ export default function SearchPage() {
               value={input}
               onChange={(event) => setInput(event.target.value)}
               placeholder={t("placeholder")}
+              aria-label={t("placeholder")}
               className="h-11 pl-9 text-[13px]"
               autoFocus
             />

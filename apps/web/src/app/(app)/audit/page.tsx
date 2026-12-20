@@ -10,6 +10,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  ShieldQuestionMark,
   UserRound,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -42,6 +43,7 @@ import { usePermissions } from "@/lib/auth/store";
 import { useEnumLabel } from "@/lib/labels";
 import { cn, formatDate, formatRelative, shortHash } from "@/lib/utils";
 
+// The action and entity_type values the API records with record_audit().
 const actionOptions = [
   "risk.created",
   "risk.status_changed",
@@ -52,16 +54,38 @@ const actionOptions = [
   "approval.rejected",
   "pipeline.run",
   "pipeline.failed",
+  "pipeline.triage",
   "source.sync",
+  "signal.enriched",
+  "signal.enrich_failed",
+  "document.upload",
+  "document.upload_duplicate",
+  "supplier.import",
+  "supplier.import_dry_run",
   "report.generated",
+  "webhook.delivered",
+  "webhook.failed",
+  "webhook.refused",
 ];
 
-const entityOptions = ["risk", "action", "approval", "source", "report", "agent_run"];
+const entityOptions = [
+  "risk",
+  "remediation_action",
+  "approval",
+  "signal",
+  "source",
+  "supplier",
+  "report",
+  "agent_run",
+  "pipeline",
+  "webhook",
+];
 
 function AuditRow({ event }: { event: AuditEvent }) {
   const t = useTranslations("audit");
   const label = useEnumLabel();
   const [expanded, setExpanded] = React.useState(false);
+  const detailsId = React.useId();
   return (
     <>
       <TableRow className="cursor-pointer border-border-soft/70" onClick={() => setExpanded((value) => !value)}>
@@ -88,11 +112,23 @@ function AuditRow({ event }: { event: AuditEvent }) {
           <span className="font-mono text-[9px] text-muted-2">{shortHash(event.hash, 16)}</span>
         </TableCell>
         <TableCell className="w-8">
-          <ChevronRight className={cn("size-3.5 text-muted-2 transition-transform", expanded && "rotate-90")} />
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={expanded ? detailsId : undefined}
+            aria-label={expanded ? t("collapseEvent") : t("expandEvent")}
+            onClick={(event) => {
+              event.stopPropagation();
+              setExpanded((value) => !value);
+            }}
+            className="flex size-6 items-center justify-center rounded-md text-muted-2 transition-colors hover:bg-white/[0.06] hover:text-slate-200"
+          >
+            <ChevronRight className={cn("size-3.5 transition-transform", expanded && "rotate-90")} />
+          </button>
         </TableCell>
       </TableRow>
       {expanded ? (
-        <TableRow className="bg-[#060d18]/70">
+        <TableRow id={detailsId} className="bg-[#060d18]/70">
           <TableCell colSpan={6} className="p-4">
             <div className="grid gap-3 lg:grid-cols-[1fr_260px]">
               <div>
@@ -162,12 +198,21 @@ export default function AuditPage() {
     );
   }
 
-  if (audit.isLoading || verify.isLoading) return <PageSkeleton cards={3} />;
-  if (audit.isError) {
+  // Only the first load shows the page skeleton. Filter changes keep the
+  // previous rows (placeholderData) so the filter inputs stay mounted.
+  if ((audit.isLoading && !audit.data) || verify.isLoading) return <PageSkeleton cards={3} />;
+  if (audit.isError && !audit.data) {
     return <ErrorState error={audit.error} onRetry={() => void audit.refetch()} />;
   }
 
   const verification = verify.data;
+  // A failed verify request (rate limit, server error, network) says nothing
+  // about the chain: show "could not check", never a tamper alarm.
+  const chainState: "valid" | "broken" | "unknown" = !verification
+    ? "unknown"
+    : verification.valid
+      ? "valid"
+      : "broken";
   const activeFilters = [action !== "all", entity !== "all", actor.trim().length > 0].filter(Boolean).length;
   const reset = () => {
     setAction("all");
@@ -188,7 +233,8 @@ export default function AuditPage() {
         <div
           className={cn(
             "panel relative overflow-hidden p-5",
-            verification?.valid ? "border-emerald-400/20" : "border-rose-400/20",
+            chainState === "valid" && "border-emerald-400/20",
+            chainState === "broken" && "border-rose-400/20",
           )}
         >
           <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-emerald-400/[0.04] blur-2xl" />
@@ -196,39 +242,53 @@ export default function AuditPage() {
             <div
               className={cn(
                 "flex size-11 shrink-0 items-center justify-center rounded-xl border",
-                verification?.valid
-                  ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300"
-                  : "border-rose-400/25 bg-rose-400/10 text-rose-300",
+                chainState === "valid" && "border-emerald-400/25 bg-emerald-400/10 text-emerald-300",
+                chainState === "broken" && "border-rose-400/25 bg-rose-400/10 text-rose-300",
+                chainState === "unknown" && "border-border bg-white/[0.03] text-muted",
               )}
             >
-              {verification?.valid ? <ShieldCheck className="size-5" /> : <ShieldAlert className="size-5" />}
+              {chainState === "valid" ? (
+                <ShieldCheck className="size-5" />
+              ) : chainState === "broken" ? (
+                <ShieldAlert className="size-5" />
+              ) : (
+                <ShieldQuestionMark className="size-5" />
+              )}
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-display text-lg font-semibold text-slate-100">
-                  {verification?.valid ? t("verified") : t("broken")}
+                  {chainState === "valid"
+                    ? t("verified")
+                    : chainState === "broken"
+                      ? t("broken")
+                      : t("verifyUnavailable")}
                 </h2>
                 <span
                   className={cn(
                     "rounded-full border px-2 py-0.5 text-[9px]",
-                    verification?.valid
-                      ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-200"
-                      : "border-rose-400/20 bg-rose-400/10 text-rose-200",
+                    chainState === "valid" && "border-emerald-400/20 bg-emerald-400/10 text-emerald-200",
+                    chainState === "broken" && "border-rose-400/20 bg-rose-400/10 text-rose-200",
+                    chainState === "unknown" && "border-border bg-white/[0.03] text-muted",
                   )}
                 >
                   {t("hashChain")}
                 </span>
               </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-muted">{t("explain")}</p>
-              <div className="mt-3 flex flex-wrap items-center gap-3 text-[10px] text-muted-2">
-                <span>
-                  <span className="font-semibold text-slate-300">{verification?.events ?? 0}</span> {t("events")}
-                </span>
-                {verification?.broken_at ? (
-                  <span className="text-rose-300">{t("brokenAt")} #{verification.broken_at}</span>
-                ) : null}
-                {verification?.reason ? <span className="text-rose-300">{verification.reason}</span> : null}
-              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                {chainState === "unknown" ? t("verifyUnavailableBody") : t("explain")}
+              </p>
+              {verification ? (
+                <div className="mt-3 flex flex-wrap items-center gap-3 text-[10px] text-muted-2">
+                  <span>
+                    <span className="font-semibold text-slate-300">{verification.events}</span> {t("events")}
+                  </span>
+                  {verification.broken_at ? (
+                    <span className="text-rose-300">{t("brokenAt")} #{verification.broken_at}</span>
+                  ) : null}
+                  {verification.reason ? <span className="text-rose-300">{verification.reason}</span> : null}
+                </div>
+              ) : null}
               {verification?.head ? (
                 <div className="mt-3 flex items-center gap-2 rounded-lg border border-border-soft bg-white/[0.02] px-2.5 py-2">
                   <span className="text-[9px] uppercase tracking-wider text-muted-2">{t("head")}</span>
@@ -261,7 +321,7 @@ export default function AuditPage() {
       <div className="panel p-3">
         <div className="grid gap-2 md:grid-cols-[minmax(160px,0.8fr)_minmax(160px,0.8fr)_minmax(220px,1.4fr)_auto]">
           <Select value={action} onValueChange={setAction}>
-            <SelectTrigger>
+            <SelectTrigger aria-label={t("filterAction")}>
               <SelectValue placeholder={t("allActions")} />
             </SelectTrigger>
             <SelectContent>
@@ -274,7 +334,7 @@ export default function AuditPage() {
             </SelectContent>
           </Select>
           <Select value={entity} onValueChange={setEntity}>
-            <SelectTrigger>
+            <SelectTrigger aria-label={t("filterEntity")}>
               <SelectValue placeholder={t("allEntities")} />
             </SelectTrigger>
             <SelectContent>
@@ -292,10 +352,18 @@ export default function AuditPage() {
               value={actor}
               onChange={(event) => setActor(event.target.value)}
               placeholder={t("actorPlaceholder")}
+              aria-label={t("actorPlaceholder")}
               className="pl-8"
             />
           </div>
-          <Button variant="ghost" size="icon" onClick={reset} disabled={activeFilters === 0} title={common("clearFilters")}>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={reset}
+            disabled={activeFilters === 0}
+            title={common("clearFilters")}
+            aria-label={common("clearFilters")}
+          >
             <FilterX />
           </Button>
         </div>

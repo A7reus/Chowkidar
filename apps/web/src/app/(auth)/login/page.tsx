@@ -33,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuthConfig } from "@/lib/api/hooks";
 import type { Role } from "@/lib/api/types";
+import { useErrorMessage } from "@/lib/api/use-error-message";
 import { useAuthStore } from "@/lib/auth/store";
 import { cn } from "@/lib/utils";
 
@@ -96,6 +97,7 @@ const flow = [
 ];
 
 export default function LoginPage() {
+  const errorMessage = useErrorMessage();
   const t = useTranslations("login");
   const docsLink = useTranslations("docsLink");
   const steps = useTranslations("dashboard");
@@ -122,7 +124,7 @@ export default function LoginPage() {
       await login(role);
       router.replace("/dashboard");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("errorWorkspace"));
+      toast.error(errorMessage(error, t("errorWorkspace")));
       setSelected(null);
     }
   };
@@ -137,7 +139,7 @@ export default function LoginPage() {
       await loginWithPassword(email.trim(), password);
       router.replace("/dashboard");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("errorSignIn"));
+      toast.error(errorMessage(error, t("errorSignIn")));
     }
   };
 
@@ -243,6 +245,8 @@ export default function LoginPage() {
                       </div>
                     ))}
                   </div>
+                  {/* Fixed figures from the seed fixture, not live data. */}
+                  <p className="mt-2 text-[9px] leading-relaxed text-muted-2">{t("seededBaseline")}</p>
                 </div>
                 <div className="relative flex min-h-[150px] items-center justify-center rounded-xl border border-border-soft bg-[#060d18]/70 dot-bg">
                   <svg viewBox="0 0 220 170" className="h-full w-full">

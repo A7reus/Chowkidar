@@ -36,7 +36,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useGraph } from "@/lib/api/hooks";
 import type { GraphData } from "@/lib/api/types";
-import { cn } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 
 const kindMeta = {
   company: { icon: Building2, color: "#2dd4bf", className: "text-teal-300" },
@@ -253,7 +253,7 @@ export default function GraphPage() {
   const sourceText =
     backend === "neo4j"
       ? syncedAt
-        ? t("sourceNeo4j", { syncedAt: new Date(syncedAt).toLocaleString() })
+        ? t("sourceNeo4j", { syncedAt: formatDateTime(syncedAt) })
         : t("sourceNeo4jUnsynced")
       : backendNote
         ? t("sourceFallback", { reason: backendNote })
@@ -308,6 +308,9 @@ export default function GraphPage() {
             {t("clickHint")}
           </div>
           <ReactFlow
+            // defaultNodes/defaultEdges are read once: remount on new data so
+            // a refetch (e.g. after a pipeline run) reaches the canvas.
+            key={graph.dataUpdatedAt}
             defaultNodes={elements.nodes}
             defaultEdges={elements.edges}
             nodeTypes={nodeTypes}

@@ -14,6 +14,7 @@ import {
   Search,
   ShieldAlert,
 } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -46,6 +47,7 @@ import {
 } from "@/components/ui/select";
 import { useEnrichSignal, useSignal, useSignals, useSources } from "@/lib/api/hooks";
 import type { Signal, SignalFilters } from "@/lib/api/types";
+import { useErrorMessage } from "@/lib/api/use-error-message";
 import { usePermissions } from "@/lib/auth/store";
 import { useEnumLabel } from "@/lib/labels";
 import { cn, formatDate, formatRelative } from "@/lib/utils";
@@ -58,6 +60,10 @@ function SourceIcon({ name, className }: { name: string | null | undefined; clas
   if (value.includes("gdelt")) return <Newspaper className={className} />;
   return <Radio className={className} />;
 }
+
+// The signal_type values the API produces: connectors (regulatory, news), the
+// seeded fixture (sanctions) and document uploads (document).
+const signalTypeOptions = ["regulatory", "sanctions", "news", "document"];
 
 const severityBar: Record<string, string> = {
   critical: "bg-rose-400",
@@ -165,6 +171,7 @@ function SignalDetailDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const errorMessage = useErrorMessage();
   const t = useTranslations("signals");
   const common = useTranslations("common");
   const signal = useSignal(open ? signalId : null);
@@ -192,7 +199,7 @@ function SignalDetailDialog({
       },
       onError: (error) => {
         toast.error(t("enrichFailed"), {
-          description: error instanceof Error ? error.message : undefined,
+          description: errorMessage(error),
         });
       },
     });
@@ -299,15 +306,18 @@ function SignalDetailDialog({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 border-t border-border-soft pt-3">
-              <a
-                href={signal.data.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white/[0.025] px-2.5 py-1.5 text-[10px] text-slate-300 transition-colors hover:border-accent/30 hover:text-accent"
-              >
-                {t("openSource")}
-                <ArrowUpRight className="size-3" />
-              </a>
+              {signal.data.url ? (
+                // Uploaded documents have no URL; an empty href would reopen this page.
+                <a
+                  href={signal.data.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white/[0.025] px-2.5 py-1.5 text-[10px] text-slate-300 transition-colors hover:border-accent/30 hover:text-accent"
+                >
+                  {t("openSource")}
+                  <ArrowUpRight className="size-3" />
+                </a>
+              ) : null}
               {canAnalyze && signal.data.url ? (
                 <Button
                   variant="secondary"
@@ -378,10 +388,10 @@ export default function SignalsPage() {
     <div className="space-y-5">
       <PageHeader eyebrow={`${nav("monitor")} · ${t("rawEvidence")}`} title={t("title")} description={t("subtitle")}>
         <Button variant="secondary" asChild>
-          <a href="/sources">
+          <Link href="/sources">
             <Radio />
-            {t("sourcesCount", { count: sources.data?.length ?? 4 })}
-          </a>
+            {sources.data ? t("sourcesCount", { count: sources.data.length }) : nav("sources")}
+          </Link>
         </Button>
       </PageHeader>
 
@@ -393,6 +403,7 @@ export default function SignalsPage() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={t("searchPlaceholder")}
+              aria-label={t("searchPlaceholder")}
               className="pl-8"
             />
           </div>
@@ -441,7 +452,7 @@ export default function SignalsPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t("allTypes")}</SelectItem>
-              {["regulatory", "financial_regulatory", "sanctions", "operational", "news"].map((item) => (
+              {signalTypeOptions.map((item) => (
                 <SelectItem key={item} value={item}>
                   {label("category", item)}
                 </SelectItem>
@@ -454,6 +465,7 @@ export default function SignalsPage() {
             onClick={reset}
             disabled={activeFilters === 0}
             title={common("clearFilters")}
+            aria-label={common("clearFilters")}
           >
             <FilterX />
           </Button>

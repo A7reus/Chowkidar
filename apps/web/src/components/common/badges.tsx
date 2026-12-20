@@ -1,5 +1,4 @@
 import {
-  AlertTriangle,
   CheckCircle2,
   CircleDashed,
   Clock3,
@@ -100,12 +99,6 @@ export function VerificationBadge({
   );
 }
 
-export function verificationIcon(status: string) {
-  if (status === "verified") return <CheckCircle2 className="size-4 text-emerald-400" />;
-  if (status === "needs_review") return <AlertTriangle className="size-4 text-amber-400" />;
-  return <CircleDashed className="size-4 text-slate-400" />;
-}
-
 const statusVariants: Record<string, BadgeProps["variant"]> = {
   open: "info",
   in_review: "purple",
@@ -186,12 +179,6 @@ export function JurisdictionBadge({ jurisdiction, className }: { jurisdiction: s
       {label}
     </span>
   );
-}
-
-export function VerificationIcon({ status }: { status: string }) {
-  if (status === "verified") return <CheckCircle2 className="size-4 text-emerald-400" />;
-  if (status === "needs_review") return <AlertTriangle className="size-4 text-amber-400" />;
-  return <XCircle className="size-4 text-slate-400" />;
 }
 
 export function ApprovalStatusIcon({ status }: { status: string }) {

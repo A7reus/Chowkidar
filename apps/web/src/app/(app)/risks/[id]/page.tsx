@@ -56,6 +56,7 @@ import {
   useUpdateRiskStatus,
 } from "@/lib/api/hooks";
 import type { Action, Approval, Evidence, RiskStatus } from "@/lib/api/types";
+import { useErrorMessage } from "@/lib/api/use-error-message";
 import { usePermissions } from "@/lib/auth/store";
 import { useEnumLabel } from "@/lib/labels";
 import {
@@ -199,6 +200,7 @@ function ActionRow({
   riskId: string;
   canAnalyze: boolean;
 }) {
+  const errorMessage = useErrorMessage();
   const t = useTranslations("risks");
   const common = useTranslations("common");
   const label = useEnumLabel();
@@ -215,7 +217,7 @@ function ActionRow({
           }),
         onError: (error) =>
           toast.error(t("approvalRequestFailed"), {
-            description: error instanceof Error ? error.message : undefined,
+            description: errorMessage(error),
           }),
       },
     );
@@ -411,6 +413,7 @@ function ApprovalTimeline({
 }
 
 export default function RiskDetailPage() {
+  const errorMessage = useErrorMessage();
   const params = useParams<{ id: string }>();
   const id = params?.id ?? "";
   const t = useTranslations("risks");
@@ -444,7 +447,7 @@ export default function RiskDetailPage() {
       onSuccess: () => toast.success(t("statusUpdated")),
       onError: (error) =>
         toast.error(t("statusUpdateFailed"), {
-          description: error instanceof Error ? error.message : undefined,
+          description: errorMessage(error),
         }),
     });
   };

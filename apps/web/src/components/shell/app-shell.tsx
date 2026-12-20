@@ -45,6 +45,23 @@ type NavItem = {
   badge?: number;
 };
 
+const DESKTOP_QUERY = "(min-width: 1024px)"; // Tailwind's lg breakpoint
+
+function subscribeDesktop(onChange: () => void) {
+  const query = window.matchMedia(DESKTOP_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+/** True at the lg breakpoint and above, where the sidebar is always shown. */
+function useIsDesktop() {
+  return React.useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia(DESKTOP_QUERY).matches,
+    () => true,
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const t = useTranslations("nav");
   const common = useTranslations("common");
@@ -58,6 +75,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const health = useHealth();
   const pending = usePendingApprovalCount(Boolean(token));
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const isDesktop = useIsDesktop();
+  // Below lg the closed drawer is only translated off-screen: keep it out of
+  // the tab order and the accessibility tree.
+  const sidebarHidden = !mobileOpen && !isDesktop;
   const [query, setQuery] = React.useState("");
   const searchRef = React.useRef<HTMLInputElement>(null);
 
@@ -154,8 +175,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isDemo = meta.data?.demo ?? false;
   const llmMode = meta.data?.llm_mode ?? "unknown";
 
+  const buyerMarkets = [...new Set((meta.data?.buyers ?? []).map((buyer) => buyer.market))];
+
   const sidebar = (
     <aside
+      inert={sidebarHidden}
+      aria-hidden={sidebarHidden || undefined}
       className={cn(
         "fixed inset-y-0 left-0 z-50 flex w-[268px] flex-col border-r border-border bg-[#070d17]/98 backdrop-blur-xl transition-transform duration-300 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0",
         mobileOpen ? "translate-x-0" : "-translate-x-full",
@@ -194,9 +219,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="mt-2 flex items-center gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded border border-teal-400/20 bg-teal-400/10 px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wider text-teal-300">
                   <span className="size-1 rounded-full bg-teal-300" />
-                  {isDemo ? "Demo" : "Pilot"}
+                  {isDemo ? shell("modeDemo") : shell("modePilot")}
                 </span>
-                <span className="text-[9px] text-muted-2">EU + US buyers</span>
+                {buyerMarkets.length ? (
+                  <span className="text-[9px] text-muted-2">
+                    {shell("buyerMarkets", { markets: buyerMarkets.join(" + ") })}
+                  </span>
+                ) : null}
               </div>
             </div>
           </div>
@@ -306,9 +335,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Button>
 
           <div className="hidden min-w-0 items-center gap-1.5 text-[11px] text-muted md:flex">
-            <span className="text-muted-2">{current?.group ?? "Workspace"}</span>
+            <span className="text-muted-2">{current?.group ?? shell("workspace")}</span>
             <ChevronRight className="size-3 text-muted-2" />
-            <span className="truncate font-medium text-slate-300">{current?.label ?? "Overview"}</span>
+            <span className="truncate font-medium text-slate-300">{current?.label ?? t("overview")}</span>
           </div>
 
           <form onSubmit={submitSearch} className="relative ml-auto w-full max-w-[320px]">
@@ -328,7 +357,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="hidden items-center gap-1.5 rounded-full border border-border-soft bg-white/[0.02] px-2.5 py-1 xl:flex">
             <Activity className={cn("size-3", online ? "text-emerald-400" : "text-rose-400")} />
-            <span className="text-[10px] text-muted">{online ? "API online" : health.isLoading ? "Checking" : "API offline"}</span>
+            <span className="text-[10px] text-muted">{online ? shell("apiOnline") : health.isLoading ? shell("apiChecking") : shell("apiOffline")}</span>
             <span className="font-mono text-[9px] uppercase text-muted-2">{health.data?.llm_mode ?? "—"}</span>
           </div>
 

@@ -53,20 +53,21 @@ function RiskTableRow({ risk }: { risk: RiskListItem }) {
   const label = useEnumLabel();
   const router = useRouter();
   return (
+    // The whole row is clickable with a mouse; keyboard and screen-reader
+    // users get a real link on the title.
     <TableRow
       className="group cursor-pointer border-border-soft/60"
       onClick={() => router.push(`/risks/${risk.id}`)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") router.push(`/risks/${risk.id}`);
-      }}
-      tabIndex={0}
-      role="link"
     >
       <TableCell className="py-3.5">
         <div className="max-w-[440px]">
-          <p className="line-clamp-1 text-[13px] font-medium text-slate-200 transition-colors group-hover:text-white">
+          <Link
+            href={`/risks/${risk.id}`}
+            onClick={(event) => event.stopPropagation()}
+            className="line-clamp-1 rounded-sm text-[13px] font-medium text-slate-200 outline-none transition-colors group-hover:text-white focus-visible:ring-2 focus-visible:ring-accent/60"
+          >
             {risk.title}
-          </p>
+          </Link>
           <p className="mt-1 line-clamp-1 text-[10px] text-muted-2">
             {risk.obligation_title ?? label("category", risk.category)} ·{" "}
             {formatRelative(risk.created_at)}
@@ -221,8 +222,10 @@ function RisksView() {
     Boolean(severity || likelihood),
   ].filter(Boolean).length;
 
+  // counts_by_priority covers the whole register (it ignores filters), so the
+  // "All risks" chip sums it too; risks.data.total is the filtered count.
   const counts = risks.data?.counts_by_priority ?? {};
-  const total = risks.data?.total ?? 0;
+  const allRisksTotal = priorityOrder.reduce((sum, item) => sum + (counts[item] ?? 0), 0);
 
   return (
     <div className="space-y-5">
@@ -253,7 +256,7 @@ function RisksView() {
           )}
         >
           {t("allRisks")}
-          <span className="font-mono text-[10px] opacity-70">{total}</span>
+          <span className="font-mono text-[10px] opacity-70">{allRisksTotal}</span>
         </button>
         {priorityOrder.map((item) => {
           const count = counts[item] ?? 0;
@@ -316,6 +319,7 @@ function RisksView() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={t("searchPlaceholder")}
+              aria-label={t("searchPlaceholder")}
               className="pl-8"
             />
           </div>
@@ -388,6 +392,7 @@ function RisksView() {
               onClick={reset}
               disabled={activeFilterCount === 0}
               title={common("clearFilters")}
+              aria-label={common("clearFilters")}
             >
               <FilterX />
             </Button>
@@ -432,7 +437,7 @@ function RisksView() {
                   {t("title")}
                 </span>
                 <span className="rounded border border-border bg-white/[0.02] px-1.5 py-0.5 font-mono text-[9px] text-muted-2">
-                  {common("ofTotal", { shown: risks.data?.items.length ?? 0, total })}
+                  {common("ofTotal", { shown: risks.data?.items.length ?? 0, total: risks.data?.total ?? 0 })}
                 </span>
               </div>
               <span className="text-[10px] text-muted-2">{t("sortedBy", { sort: label("sort", sort) })}</span>

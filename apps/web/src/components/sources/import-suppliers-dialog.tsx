@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { downloadSupplierTemplate, useImportSuppliers } from "@/lib/api/hooks";
 import type { SupplierImportReport } from "@/lib/api/types";
+import { useErrorMessage } from "@/lib/api/use-error-message";
 import { cn } from "@/lib/utils";
 
 export const SUPPLIER_ACCEPT = ".csv,.xlsx";
@@ -49,6 +50,7 @@ function ImportSuppliersBody({
 }: {
   onOpenChange: (open: boolean) => void;
 }) {
+  const errorMessage = useErrorMessage();
   const t = useTranslations("imports");
   const common = useTranslations("common");
   const importSuppliers = useImportSuppliers();
@@ -68,7 +70,7 @@ function ImportSuppliersBody({
       toast.success(result.dry_run ? t("dryRunDone") : t("importDone"));
     } catch (error) {
       toast.error(t("importFailed"), {
-        description: error instanceof Error ? error.message : undefined,
+        description: errorMessage(error),
       });
     }
   };
@@ -77,7 +79,7 @@ function ImportSuppliersBody({
     try {
       await downloadSupplierTemplate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(errorMessage(error));
     }
   };
 

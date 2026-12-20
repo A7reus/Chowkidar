@@ -6,11 +6,13 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { useErrorMessage } from "@/lib/api/use-error-message";
 import { useAuthStore } from "@/lib/auth/store";
 import type { Role } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 function useSwitchRole() {
+  const errorMessage = useErrorMessage();
   const t = useTranslations("common");
   const switchRole = useAuthStore((state) => state.switchRole);
   const isDemo = useAuthStore((state) => Boolean(state.user?.is_demo));
@@ -21,7 +23,7 @@ function useSwitchRole() {
       await switchRole(role);
       window.location.reload();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("switchRoleFailed"));
+      toast.error(errorMessage(error, t("switchRoleFailed")));
       setLoading(false);
     }
   };
