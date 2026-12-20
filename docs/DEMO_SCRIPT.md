@@ -57,7 +57,7 @@ the password field contents; cut or blur while typing.
 
 **Say:**
 > “Padma Apparel is a fictional Gazipur ready-made-garment exporter selling to
-> the EU and US. The seeded stream set produced twelve signals and eight cited
+> the EU and US. The seeded stream set produced thirteen signals and eight cited
 > risks: three critical, three high. The badges show the current auth, LLM, data,
 > and storage modes, so nobody has to guess what is running.”
 
@@ -101,7 +101,7 @@ open the downloaded PDF; return to dashboard.
 > “The audit log is append-only and hash-chained; verify recomputes every link.
 > The report packages the score method, evidence, actions, approvals, and
 > limitations. Chowkidar turns regulatory and supplier signals into a ranked
-> audit and a signed human decision. See the risk. Approve the fix.”
+> audit and a recorded human decision. See the risk. Approve the fix.”
 
 **End card:** Chowkidar · JU_StackMind · GitHub URL · live URL · “Not legal advice.”
 

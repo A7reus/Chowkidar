@@ -1,5 +1,9 @@
 # Chowkidar — Deployment
 
+> **Current state:** this status block was written on 2026-10-27. For the
+> current hosted state (finals PRs, sources, preflight results) see
+> [`SUBMISSION.md`](SUBMISSION.md) and [`LIMITATIONS.md`](LIMITATIONS.md).
+
 **Status (2026-10-27):** the Supabase database is provisioned, migrated, and
 seeded. The Render API and both web builds are live as a **production pilot**:
 Netlify is the primary web origin, Vercel is the secondary fallback, and
@@ -22,7 +26,9 @@ gitignored local `.env`; they are never committed. See [`PRODUCTION.md`](PRODUCT
 [`CLOUD_DEPLOYMENT_STATUS.md`](CLOUD_DEPLOYMENT_STATUS.md). This is a
 single-workspace pilot, not a commercial multi-tenant deployment.
 
-> **Hosted hybrid state (2026-10-27):** live GDELT/Federal Register connectors,
+> **Hosted hybrid state (2026-10-27):** live GDELT/Federal Register connectors
+> (the `rss` and `web_scraper` connectors were added later; see
+> [`DATA_SOURCES.md`](DATA_SOURCES.md)),
 > hybrid modes, the bounded repair loop, and the scheduler are deployed and the
 > Render environment runs `DATA_MODE=hybrid`, `LLM_MODE=hybrid`, and
 > `ENABLE_SCHEDULER=true`. Federal Register sync is hosted-verified live; GDELT
@@ -47,15 +53,16 @@ for the pilot.
 | Database | Supabase Postgres | pgvector extension required |
 | Reports | Postgres (`STORAGE_BACKEND=database`) or Supabase Storage | Durable; local disk remains for offline demos |
 | Auth | Supabase Auth (production path) | Demo adapter remains available only with `AUTH_MODE=dev` + `DEMO_MODE=true` |
-| Graph | Neo4j Aura | Optional; the API graph view uses seeded relational data |
+| Graph | Postgres (default) or Neo4j | `GRAPH_BACKEND=postgres` on the hosted pilot; the optional `GRAPH_BACKEND=neo4j` backend was verified locally only, and there is no hosted Neo4j or Aura instance |
 | Scheduling | In-process APScheduler | Implemented and deployed with `ENABLE_SCHEDULER=true`; first cycle verified at revision `d1f285f50e67` (GDELT `09:29:36Z`, Federal Register `09:30:00Z`, next run `10:29:36Z`) |
 | Monitoring | Sentry / PostHog | Optional keys |
 
 The free Render service has no persistent disk. `infra/render.yaml` therefore
 uses `STORAGE_BACKEND=database`, and production mode defaults to `database` if
-the variable is omitted, so generated reports survive restarts. Uploads
-still use `/tmp` and are ephemeral. Supabase Storage can replace database report
-storage after the bucket is verified.
+the variable is omitted, so generated reports survive restarts. Uploaded
+documents are parsed in memory and only their extracted text is stored as a
+signal; the original file is not kept. Supabase Storage can replace database
+report storage after the bucket is verified.
 
 ---
 
@@ -101,18 +108,29 @@ variables. The service-role key belongs only on the API. The local `.env` and
    the reliable path from Render. URL-encode special characters in the password,
    or reset it to letters and numbers only.
 
-4. To recreate the schema from a trusted machine:
+4. To create the schema and demo data in a **brand-new, empty** Supabase
+   project only (before any pilot account is provisioned), from a trusted
+   machine:
 
    ```bash
    cd apps/api
    export DATABASE_URL='postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require'
    uv run alembic upgrade head
-   EMBEDDING_MODE=mock uv run python -m app.db.seed
+   EMBEDDING_MODE=api GEMINI_API_KEY=... uv run python -m app.db.seed
    unset DATABASE_URL
    ```
 
-   The seed truncates and replaces demo data. Never run it against a database
-   that contains real tenant data.
+   Use the same `EMBEDDING_*` values the API runs with (`EMBEDDING_MODE=api` in
+   `infra/render.yaml`), so stored evidence vectors match hosted queries.
+
+   **Never run the bare seed against an existing project.** It truncates every
+   table, including `users`, which breaks Supabase logins. To reset an existing
+   pilot, take a `pg_dump` backup and use `make reset-hosted`
+   (`apps/api/scripts/reset_hosted.py`, dry run by default), which re-links the
+   pilot accounts; see [`RUNBOOK.md` §7](RUNBOOK.md#7-reset-the-demo). To add a
+   source that was added to the fixture later, use
+   `apps/api/scripts/ensure_sources.py` (dry run by default). Never run either
+   against a database that contains real tenant data.
 
 5. The API container runs `alembic upgrade head` on boot. A fresh deploy against
    an empty database is safe; the seed is a separate data step.
@@ -358,10 +376,10 @@ local seed baseline for offline judging. The full production matrix is in
 |---|---|
 | Hosted LLM keys | Resolved: keys are set in Render; `llm_live_ready=true` and a hosted `mode=live` pipeline run were verified on 2026-10-27. Deterministic fallback remains available |
 | Supabase database password | Current password is weak; rotate before any real-user deployment |
-| Public demo video | Pending; required for the official form |
+| Public demo video | A 2:41 captioned local walkthrough is recorded ([`DEMO_VIDEO.md`](DEMO_VIDEO.md)); the YouTube upload required for the official form is pending |
 | Design link | `docs/DESIGN.md` is public at the GitHub URL. No Figma file. |
 | Team-diversity facts | Team size, NRB status, and female-member status are unconfirmed |
-| No Neo4j Aura | Graph uses relational demo data |
+| No hosted Neo4j | The hosted graph runs on Postgres; the optional Neo4j backend is local only |
 | No Sentry/PostHog keys | Observability remains local/optional |
 | No legal/compliance advisor | Accepted constraint; conservative design and human approval |
 | Vercel DNS variability | Secondary fallback only; some networks may need a custom domain |
@@ -374,7 +392,7 @@ local seed baseline for offline judging. The full production matrix is in
 1. HttpOnly cookie sessions with CSRF protection (replace localStorage tokens).
 2. Multi-tenant isolation, Postgres RLS, and separate database roles.
 3. Shared rate limiting (Redis or Postgres) for multi-instance deployments.
-4. Broader licensed source connectors, replay protection, and per-source quotas beyond the two live connectors.
+4. Broader licensed source connectors, replay protection, and per-source quotas beyond the current connectors (GDELT, Federal Register, RSS/Atom and the web scraper).
 5. Real BGE-M3 embeddings and a larger human-labeled eval set.
 6. Queue-backed pipeline execution and idempotency keys.
 7. PII retention policy and data-subject deletion workflow.

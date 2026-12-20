@@ -243,6 +243,18 @@ Set the embedding and contextual variables to the values the API runs with, so
 the reseeded evidence vectors match what hosted queries use. Never run this
 against a database with real tenant data.
 
+To add a source that was added to `data/fixtures/demo.json` after the hosted
+seed (as the RSS/Atom and uploads sources were on 2026-12-12), do not reset.
+Use `apps/api/scripts/ensure_sources.py`: it inserts only the missing sources as
+never-synced rows and audits each insert. It is a dry run by default and writes
+only with `--yes --confirm-host <host>`:
+
+```bash
+cd apps/api
+DATABASE_URL='postgresql+psycopg://...' uv run python -m scripts.ensure_sources
+DATABASE_URL='postgresql+psycopg://...' uv run python -m scripts.ensure_sources --yes --confirm-host <host>
+```
+
 ### Pre-demo checklist (T-30 minutes)
 
 ```bash

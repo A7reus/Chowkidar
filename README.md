@@ -80,7 +80,7 @@ The demo follows **Padma Apparel Ltd.**, a fictional ready-made-garment exporter
 | MCP used | Official **Fetch MCP server** over stdio, called by the API (`POST /signals/{id}/enrich`); also registered in `.mcp.json` for MCP hosts | Built and integration-tested; also called from Claude Code |
 | Automation | Signed outbound webhooks (`risk.created`, `approval.decided`, `pipeline.completed`); key-protected `/api/v1/internal` routes; an n8n sync-and-run workflow ([docs](docs/AUTOMATION.md)) | Executed locally with the n8n CLI; **off on the hosted pilot** |
 | Guardrails | Verbatim-quote verifier, prohibited legal-advice phrases, prompt-injection markers, PII redaction before any LLM call, role-gated mutations | Built |
-| Evals | 13-case golden set with 5 metric gates (13/13), paraphrase retrieval MRR, 469 API tests (2 skipped), 32 web unit tests, Playwright e2e | Built; runs in CI |
+| Evals | 13-case golden set with 5 metric gates (13/13), paraphrase retrieval MRR, 469 API tests (2 skipped), 32 web unit tests, Playwright e2e | Built. CI runs lint, types, pytest, Vitest and the web build; the golden set (`make evals`), `make retrieval-eval` and Playwright e2e run locally |
 | Data | Postgres system of record, **DuckDB** OLAP warehouse with Parquet export and anomaly detection ([docs](docs/WAREHOUSE.md)), APScheduler ingestion | Built, deployed |
 
 The base system was generated from a single master prompt ([`prompts/MASTER_PROMPT.md`](prompts/MASTER_PROMPT.md)). Later changes are logged in [`docs/BUILD_LOG.md`](docs/BUILD_LOG.md).
@@ -127,7 +127,7 @@ Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 7. **Audit:** as the admin, verify the hash chain and find the decision event.
 8. **Reports:** generate the PDF audit pack.
 
-Before going on stage, run `make preflight ARGS="--expect-risks 8"` ([runbook](docs/RUNBOOK.md#7-reset-the-demo)).
+Before going on stage, run `make preflight ARGS="--expect-risks 8"` ([runbook](docs/RUNBOOK.md#pre-demo-checklist-t-30-minutes)).
 
 ### Accounts
 
@@ -174,7 +174,7 @@ make preflight         # hosted pilot readiness check
 ## Honest boundaries
 
 - **Pilot, not product.** This is a single-workspace pilot with synthetic company data. There are no customers, LOIs or revenue yet; the validation kit is in [`docs/VALIDATION.md`](docs/VALIDATION.md).
-- **Feeds.** Federal Register and GDELT are live API connectors. GDELT is rate-limited and can fall back to fixtures, labelled `fixture_fallback`. EUR-Lex, UFLPA and Bangladesh Bank are read by the web scraper; when a page cannot be read it returns built-in sample bulletins, which are labelled `fixture_fallback`, never `live`. Their seeded demo signals are fixture excerpts. The RSS/Atom source is not on the hosted pilot yet; it arrives with the next hosted reset.
+- **Feeds.** Federal Register and GDELT are live API connectors. GDELT is rate-limited and can fall back to fixtures, labelled `fixture_fallback`. EUR-Lex, UFLPA and Bangladesh Bank are read by the web scraper; when a page cannot be read it returns built-in sample bulletins, which are labelled `fixture_fallback`, never `live`. Their seeded demo signals are fixture excerpts. The RSS/Atom source was added to the hosted pilot on 2026-12-12 with `apps/api/scripts/ensure_sources.py` and has not synced there yet.
 - **Free tiers.** Render Free sleeps when idle, which also pauses the in-process scheduler. Gemini's free tier allows 20 requests per model per day, so live runs fall back to the deterministic path or local Ollama when that runs out.
 - **Graph RAG** traverses the relational graph (Postgres foreign keys, or the same graph projected into Neo4j). It is not an LLM-extracted knowledge graph, and inferred links are flagged. The hosted pilot uses Postgres; there is no hosted Neo4j.
 - **Automation is local only.** Webhooks and the n8n workflow were verified on a local machine against a local receiver. On the hosted pilot `INTERNAL_API_KEY` and `WEBHOOK_URLS` are unset, so the internal routes return 404 and no webhooks are sent.
@@ -196,7 +196,8 @@ Full inventory: [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md).
 | [`docs/EVALS.md`](docs/EVALS.md) · [`docs/RESPONSIBLE_AI.md`](docs/RESPONSIBLE_AI.md) | Golden set and metrics; no-legal-advice, privacy, human approval |
 | [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md) · [`docs/SETUP.md`](docs/SETUP.md) · [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Configuration, setup, deployment |
 | [`docs/PRODUCTION.md`](docs/PRODUCTION.md) · [`docs/RUNBOOK.md`](docs/RUNBOOK.md) · [`docs/CLOUD_DEPLOYMENT_STATUS.md`](docs/CLOUD_DEPLOYMENT_STATUS.md) | Pilot operations, reset, preflight, live URLs |
-| [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) · [`docs/PITCH_DECK.md`](docs/PITCH_DECK.md) · [`docs/SUBMISSION.md`](docs/SUBMISSION.md) | Demo, pitch, submission copy |
+| [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) | Source streams, connectors, licensing and freshness |
+| [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) · [`docs/DEMO_VIDEO.md`](docs/DEMO_VIDEO.md) · [`docs/PITCH_DECK.md`](docs/PITCH_DECK.md) · [`docs/SUBMISSION.md`](docs/SUBMISSION.md) | Demo script, recorded walkthrough, pitch, submission copy |
 | [`DECISIONS.md`](DECISIONS.md) · [`BUILD_PLAN.md`](BUILD_PLAN.md) · [`docs/BUILD_LOG.md`](docs/BUILD_LOG.md) · [`docs/GAP_ANALYSIS.md`](docs/GAP_ANALYSIS.md) | Decisions, plan, build history, remediation tracker |
 | [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) | What is not built or not enabled, and why |
 

@@ -401,6 +401,6 @@ It means the master-prompt production path is **live and verified**: Supabase
 email/password auth, local role authorization, demo lockout, durable report
 storage, rate limits, settings, hosted browser QA, and operational
 documentation. It does **not** mean commercial SaaS readiness, validated legal
-accuracy, live coverage for all five streams, hosted local-model inference, or a
+accuracy, live coverage for all six monitored streams, hosted local-model inference, or a
 security certification. Hosted cloud LLM inference is verified separately; the
 remaining gaps are listed above rather than hidden.

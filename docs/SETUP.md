@@ -53,10 +53,13 @@ synthetic data to the baseline.
 ### Seed baseline
 
 ```
-1 company · 4 users · 8 suppliers · 5 sources · 13 signals
+1 company · 4 users · 8 suppliers · 7 sources · 13 signals
 11 obligations · 8 risks (3 critical, 3 high, 1 medium, 1 low)
 21 actions · 5 approvals (4 pending) · 12 audit events · 14 evidence chunks
 ```
+
+The 13 signals cover five streams; the RSS/Atom source and the upload-only
+"Uploaded documents" source start empty.
 
 ### Demo accounts
 
@@ -76,6 +79,9 @@ The login page uses one-click role cards when `AUTH_MODE=dev` and
 
 | Command | Purpose |
 |---|---|
+| `make setup` | Install API (uv) and web (pnpm) dependencies |
+| `make services-up` / `make services-down` | Start Postgres (pgvector) and Neo4j / stop the Compose services |
+| `make services-all` | Start every Compose service, including the optional ones |
 | `make demo` | Fresh seeded demo (Postgres + migrations + seed + apps) |
 | `make dev` | Start API + web without reseeding |
 | `make api` / `make web` | Start one app |
@@ -84,19 +90,31 @@ The login page uses one-click role cards when `AUTH_MODE=dev` and
 | `make test` | API pytest + web Vitest |
 | `make e2e` | Playwright smoke (API + web must be running) |
 | `make lint` | Ruff + ESLint |
+| `make fmt` | Ruff format + Prettier |
 | `make typecheck` | Pyright + `tsc` |
 | `make check` | Lint + typecheck + unit tests |
 | `make evals` | Run the golden set through the database |
+| `make retrieval-eval` | Paraphrase-query retrieval eval (MRR@5) |
+| `make refresh-evidence` | Fill in missing LLM chunk contexts / re-embed evidence |
+| `make graph-sync` / `make graph-parity` | Project the graph into Neo4j / compare Neo4j with the Postgres traversal (optional backend) |
 | `make api-types` | Regenerate the web OpenAPI types |
 | `make docker` | Build the API image |
 | `make reset` | Destroy local volumes and rebuild the database |
-| `make mcp-risk` | Run the `chowkidar-risk` MCP server over stdio (:8765) |
-| `make mcp-risk-http` | Run `chowkidar-risk` over Streamable HTTP; requires `CHOWKIDAR_MCP_HTTP_TOKEN` |
-| `make mcp-evidence` | Run the `chowkidar-evidence` MCP server over stdio (:8766) |
-| `make mcp-evidence-http` | Run `chowkidar-evidence` over Streamable HTTP |
+| `make preflight` | Read-only readiness checks against the hosted pilot |
+| `make reset-hosted` | Reset a hosted database to the demo baseline and re-link pilot accounts; dry run unless `ARGS="--yes --confirm-host <host>"` (see [`RUNBOOK.md` §7](RUNBOOK.md#7-reset-the-demo)) |
+| `make mcp` / `make mcp-risk` | Run the `chowkidar-risk` MCP server over stdio |
+| `make mcp-http` / `make mcp-risk-http` | Run `chowkidar-risk` over Streamable HTTP on :8765; requires `CHOWKIDAR_MCP_HTTP_TOKEN` |
+| `make mcp-evidence` | Run the `chowkidar-evidence` MCP server over stdio |
+| `make mcp-evidence-http` | Run `chowkidar-evidence` over Streamable HTTP on :8766 |
+| `make mcp-warehouse` | Run the `chowkidar-warehouse` MCP server over stdio |
+| `make mcp-warehouse-http` | Run `chowkidar-warehouse` over Streamable HTTP on :8767 |
+| `make mcp-fetch-smoke` | Integration test of the third-party Fetch MCP server (network) |
 | `make mcp-tunnel` | Optional Cloudflare quick tunnel for the local MCP endpoint (not used for the hosted demo) |
 | `make ollama-pull-all` | Pull the 4-model local suite (`qwen2.5:3b`, `llama3.2:3b`, `deepseek-r1:1.5b`, `gemma2:2b`) |
 | `make test-local-models` | Smoke-test and benchmark the 4 local models against `ollama serve` |
+| `make ollama-pull` | Pull the single default local model (`qwen2.5:7b`; override with `OLLAMA_PULL_MODEL`) |
+| `make test-llamacpp` | Smoke-test a running llama.cpp `llama-server` |
+| `make n8n-up` / `n8n-import` / `n8n-publish` / `n8n-execute` / `n8n-down` | Local n8n automation (see [`AUTOMATION.md`](AUTOMATION.md)) |
 | `make scrape-bulletins` | Scrape regulatory circulars and compliance bulletins via web scraper |
 
 ---
@@ -126,7 +144,7 @@ The default demo is deterministic and needs no external credentials. To exercise
 the live path locally, set:
 
 ```dotenv
-DATA_MODE=hybrid          # try GDELT / Federal Register, fall back to fixtures
+DATA_MODE=hybrid          # try the live connectors, fall back to fixtures
 LLM_MODE=hybrid           # try Gemini/Groq, fall back deterministically
 GEMINI_API_KEY=<key>      # optional; required for Gemini
 GROQ_API_KEY=<key>        # optional; required for Groq

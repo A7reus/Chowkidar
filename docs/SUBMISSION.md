@@ -20,8 +20,10 @@
 connectors. Bangladesh Bank, EUR-Lex and DHS/UFLPA pages are read by the
 `web_scraper` connector (DOM + Playwright); when a page cannot be read it returns
 built-in sample bulletins labelled `fixture_fallback`, never `live` (PR #22). An
-`rss` connector reads seven government RSS/Atom feeds; it is not yet on the
-hosted pilot, whose database has 5 sources. All connectors dedupe and run under
+`rss` connector reads seven government RSS/Atom feeds; its source was added to
+the hosted pilot on 2026-12-12 with `apps/api/scripts/ensure_sources.py` and has
+not synced there yet. The hosted database has 7 sources, including RSS/Atom and
+uploaded documents. All connectors dedupe and run under
 a deployed scheduler, and the seeded demo signals are fixture excerpts. A
 rate-limited GDELT run is labelled `fixture_fallback`, never reported as a
 healthy live sync. Render runs
@@ -126,14 +128,14 @@ The local demo login page uses one-click accounts. Role switching in the app rei
 | Time | Screen | Say |
 |---|---|---|
 | 0:00–0:20 | Login | "Exporters face a moving wall of EU, US, and Bangladesh rules plus supplier risk. Chowkidar watches the streams, finds what applies, and prepares the fix for human approval. It is compliance risk intelligence, not legal advice." |
-| 0:20–0:55 | Dashboard | "Padma Apparel is a fictional Gazipur RMG exporter. Thirteen signals produced eight cited risks: three critical, three high. Source health shows five streams, including live GDELT and Federal Register connectors with mode labels. The agent run explains what it ingested and produced, including any bounded repair." |
+| 0:20–0:55 | Dashboard | "Padma Apparel is a fictional Gazipur RMG exporter. Thirteen signals produced eight cited risks: three critical, three high. Source health shows six streams plus uploaded documents, including live GDELT and Federal Register connectors with mode labels. The agent run explains what it ingested and produced, including any bounded repair." |
 | 0:55–1:35 | Risk detail | "This US-bound order is critical. The score is deterministic: severity 4, likelihood 4, exposure 4. The exact UFLPA quote and citation are shown, the verifier is marked, and the proposed actions have owners and due dates." |
 | 1:35–2:10 | Signals + graph | "Signals keep the raw source text. The graph maps the company to buyers, suppliers, obligations, and risks. Each node has an inspector; clicking a risk opens its evidence." |
 | 2:10–2:50 | Approvals as approver | "As Nusrat, the approver, I review the rationale and record a decision. The API enforces the role and the decision writes an audit event. Nothing material happens without this gate." |
 | 2:50–3:25 | Audit as admin | "The audit log is append-only and hash-chained. Verify recomputes every link. Ayesha, the admin, can inspect the before/after payload and the decision event." |
 | 3:25–4:00 | Reports | "Generate a board-ready PDF audit pack, JSON, or Markdown. It contains the score method, evidence, actions, approvals, limitations, and the not-legal-advice boundary." |
 | 4:00–4:30 | Search + evals | "Search returns cited source chunks, not generated answers. The evaluation page shows 13/13 golden cases and five gates: extraction, citation coverage, verifier pass, legal-advice guard, and priority agreement." |
-| 4:30–5:00 | Close | "Chowkidar turns two or more streams into a ranked audit, a remediation plan, and a signed human decision with a trail. See the risk. Approve the fix." |
+| 4:30–5:00 | Close | "Chowkidar turns two or more streams into a ranked audit, a remediation plan, and a recorded human decision with a hash-chained trail. See the risk. Approve the fix." |
 
 ---
 
@@ -242,7 +244,7 @@ Pilot with an RMG exporter and a compliance reviewer; monitor hosted provider re
 - [x] Claude Code used as an MCP host for `chowkidar-risk`, `chowkidar-evidence`, `chowkidar-warehouse` and Fetch through the project `.mcp.json`.
 - [x] n8n workflow and signed webhooks executed locally (see [`AUTOMATION.md`](AUTOMATION.md)); not enabled on the hosted pilot.
 - [ ] llama.cpp benchmark log recorded (`make test-llamacpp`).
-- [ ] Hosted reset to add the RSS/Atom source to the hosted pilot.
+- [x] RSS/Atom and uploads sources added to the hosted pilot on 2026-12-12 with `apps/api/scripts/ensure_sources.py` (no reset needed); the RSS source has not synced there yet.
 - [x] Validation kit with interview guide, LOI template, pricing hypotheses, and an honest zero-evidence log.
 - [x] Design artifact [`DESIGN.md`](DESIGN.md) with wireframes, flows, tokens, and accessibility notes.
 - [x] Two-to-three-minute captioned walkthrough recorded locally at [`docs/assets/demo-walkthrough.mp4`](assets/demo-walkthrough.mp4); upload package in [`DEMO_VIDEO.md`](DEMO_VIDEO.md).
@@ -312,7 +314,7 @@ session is not available in this environment.
 
 **Public Summary**
 
-Chowkidar is a working, deployed compliance risk sentinel for export supply chains. It watches regulatory and supplier-risk streams, extracts cited obligations, maps them to a company's suppliers and controls, scores the resulting risk deterministically, and drafts owned remediation actions. A human approver must sign off before material action, and every material mutation writes a hash-chained audit event. The hosted pilot exposes five labelled streams (US Federal Register and GDELT live API connectors; Bangladesh Bank, EUR-Lex and UFLPA through a web scraper with labelled fallback), relevance triage, contextual and Graph RAG retrieval, Supabase email/password authentication, durable Postgres reports, a source-to-risk lineage view, live pipeline progress, and a public status page. Three read-only MCP servers, RSS/Atom ingestion, document and supplier import, an optional Neo4j backend, and webhook/n8n automation are built and tested; the automation and Neo4j were verified locally only. A deterministic thirteen-case golden set exercises every seeded signal. It is a single-workspace production pilot with synthetic data, not a commercial multi-tenant platform, and it does not provide legal advice.
+Chowkidar is a working, deployed compliance risk sentinel for export supply chains. It watches regulatory and supplier-risk streams, extracts cited obligations, maps them to a company's suppliers and controls, scores the resulting risk deterministically, and drafts owned remediation actions. A human approver must sign off before material action, and every material mutation writes a hash-chained audit event. The hosted pilot exposes six labelled streams (US Federal Register and GDELT live API connectors; Bangladesh Bank, EUR-Lex and UFLPA through a web scraper with labelled fallback; seven government RSS/Atom feeds, added on 2026-12-12 and not yet synced there) plus uploaded documents, relevance triage, contextual and Graph RAG retrieval, Supabase email/password authentication, durable Postgres reports, a source-to-risk lineage view, live pipeline progress, and a public status page. Three read-only MCP servers, document and supplier import, an optional Neo4j backend, and webhook/n8n automation are built and tested; the automation and Neo4j were verified locally only. A deterministic thirteen-case golden set exercises every seeded signal. It is a single-workspace production pilot with synthetic data, not a commercial multi-tenant platform, and it does not provide legal advice.
 
 **Problem Statement**
 
@@ -324,11 +326,11 @@ Chowkidar turns monitored signals into an evidence-first risk workflow. It (1) m
 
 **Data & AI Provenance**
 
-The base product was built by an AI coding agent (OpenCode) from one frozen master prompt, v1.0, with no iterative implementation prompts; the build story, model names, manual changes, and test evidence are in `docs/BUILD_LOG.md`. Runtime AI uses LangGraph for the ingest → extract → map → score → remediate → verify → conditional repair → persist workflow, LiteLLM for provider fallback, Gemini 3.5 Flash and Groq `gpt-oss-120b` on free tiers, and a deterministic mock path for reproducibility. Data comes from labelled streams: US Federal Register and GDELT have live API connectors with dedupe; Bangladesh Bank, EUR-Lex, and DHS/UFLPA are scraped, with sample fallback labelled `fixture_fallback`; seven government RSS/Atom feeds are read by an RSS connector (on the hosted pilot since 2026-12-12). GDELT is publicly rate-limited and is labelled `fixture_fallback` when it fails. The company, suppliers and seeded signals are synthetic. Hosted live inference is verified: `/healthz` reports `llm_live_ready=true`, and a hosted `mode=live` run produced a model-generated rationale with confidence `0.96`; deterministic fallback remains available when a provider fails. Provider keys are never committed. No fine-tuning, LoRA, or training-data pipeline was used.
+The base product was built by an AI coding agent (OpenCode) from one frozen master prompt, v1.0, with no iterative implementation prompts; the build story, model names, manual changes, and test evidence are in `docs/BUILD_LOG.md`. Runtime AI uses LangGraph for the ingest → triage → extract → map → score → remediate → verify → conditional repair → persist workflow, LiteLLM for provider fallback, Gemini 3.5 Flash and Groq `gpt-oss-120b` on free tiers, and a deterministic mock path for reproducibility. Data comes from labelled streams: US Federal Register and GDELT have live API connectors with dedupe; Bangladesh Bank, EUR-Lex, and DHS/UFLPA are scraped, with sample fallback labelled `fixture_fallback`; seven government RSS/Atom feeds are read by an RSS connector (on the hosted pilot since 2026-12-12). GDELT is publicly rate-limited and is labelled `fixture_fallback` when it fails. The company, suppliers and seeded signals are synthetic. Hosted live inference is verified: `/healthz` reports `llm_live_ready=true`, and a hosted `mode=live` run produced a model-generated rationale with confidence `0.96`; deterministic fallback remains available when a provider fails. Provider keys are never committed. No fine-tuning, LoRA, or training-data pipeline was used.
 
 **Tooling & IDE**
 
-OpenCode (AI coding agent), Python 3.14 with `uv`, FastAPI, SQLAlchemy 2, Alembic, Postgres with pgvector, LangGraph, LiteLLM, LlamaIndex, Next.js App Router, TypeScript, pnpm, Tailwind CSS, shadcn-style components, TanStack Query, React Hook Form, Zod, Recharts, D3, React Flow, DuckDB, optional Neo4j, n8n (local automation), Docker, GitHub Actions, Supabase Auth/Postgres, Render, Netlify, and Vercel. Claude Code was used as an MCP host for the project's MCP servers. Tests use pytest, Vitest, and Playwright.
+OpenCode (AI coding agent), Python 3.12 with `uv`, FastAPI, SQLAlchemy 2, Alembic, Postgres with pgvector, LangGraph, LiteLLM, LlamaIndex, Next.js App Router, TypeScript, pnpm, Tailwind CSS, shadcn-style components, TanStack Query, React Hook Form, Zod, Recharts, D3, React Flow, DuckDB, optional Neo4j, n8n (local automation), Docker, GitHub Actions, Supabase Auth/Postgres, Render, Netlify, and Vercel. Claude Code was used as an MCP host for the project's MCP servers. Tests use pytest, Vitest, and Playwright.
 
 ### 10.3 Structured-tab copy
 

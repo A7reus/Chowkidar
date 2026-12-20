@@ -2,8 +2,10 @@
 
 **Use:** preliminary submission deck, 3-minute pitch, or design source.
 **Rule:** every slide must be supportable by the repo or a demo screenshot. Claim
-only the two implemented live connectors (GDELT + US Federal Register) with
-their honest fallback labels; do not claim legal advice or customer traction that
+only the implemented connectors with their honest labels: GDELT and US Federal
+Register live API connectors, an RSS/Atom connector (seven government feeds),
+and a web scraper for Bangladesh Bank, EUR-Lex and DHS/UFLPA whose sample
+fallback is labelled `fixture_fallback`, never `live`; do not claim legal advice or customer traction that
 does not exist. Hosted live inference is verified, but fallback remains possible.
 
 ---
@@ -52,7 +54,7 @@ Why this wedge:
 
 ## Slide 4 — The product
 
-One workspace from signal to signed decision:
+One workspace from signal to recorded human decision:
 
 1. Monitor distinct streams.
 2. Extract cited obligations.
@@ -63,7 +65,7 @@ One workspace from signal to signed decision:
 7. Route material actions to a human approver.
 8. Export an audit pack and keep a hash-chained log.
 
-Visual: five-step pipeline with human gate highlighted.
+Visual: eight-step pipeline with human gate highlighted.
 
 ---
 
@@ -71,7 +73,7 @@ Visual: five-step pipeline with human gate highlighted.
 
 Three screenshots:
 
-- Dashboard: 13 signals, 8 risks, five source streams, agent run.
+- Dashboard: 13 signals, 8 risks, six source streams plus uploaded documents, agent run.
 - Risk detail: evidence quote, citation, score breakdown, actions.
 - Approval/audit: rationale, decision, hash-chain verification.
 
@@ -81,18 +83,21 @@ Caption: every number is from the seeded demo; every finding is synthetic.
 
 ## Slide 6 — AI architecture
 
-- **LangGraph** state machine: ingest → extract → map → score → remediate →
-  verify → conditional repair → persist.
+- **LangGraph** state machine: ingest → triage → extract → map → score →
+  remediate → verify → conditional repair → persist.
 - **LiteLLM** fallback: Gemini 3.5 Flash → Groq `gpt-oss-120b` → optional Ollama;
   deterministic fallback and mock mode for reproducible judging.
-- **Live ingestion:** GDELT + US Federal Register connectors with dedupe and
-  honest `live` / `fixture_fallback` labels; three other streams remain
-  fixture-backed.
+- **Live ingestion:** GDELT + US Federal Register API connectors, an RSS/Atom
+  connector (seven government feeds) and a DOM/Playwright web scraper for
+  Bangladesh Bank, EUR-Lex and DHS/UFLPA, all with dedupe and honest `live` /
+  `fixture_fallback` labels; the scraper returns labelled sample bulletins when
+  a page cannot be read. Seeded demo signals are fixture excerpts.
 - **Hybrid retrieval:** pgvector + Postgres FTS over cited chunks.
 - **Verifier:** quote grounding, citation URL, prohibited-language and
   prompt-injection checks; one bounded evidence-repair cycle.
 - **Human-in-the-loop:** role-gated approval, append-only audit chain.
-- **Read-only MCP:** other agents can inspect evidence without mutating state.
+- **Read-only MCP:** three servers (`chowkidar-risk`, `chowkidar-evidence`,
+  `chowkidar-warehouse`) let other agents inspect evidence without mutating state.
 
 Visual: architecture diagram from `docs/ARCHITECTURE.md`.
 
@@ -115,8 +120,9 @@ Visual: risk detail crop + audit verify card + report page.
 - 13/13 golden cases on the deterministic path.
 - Five gates: extraction accuracy, citation coverage, verifier pass rate,
   no-legal-advice rate, priority agreement.
-- 106 API tests, 8 web tests, local Playwright smoke, and hosted production
-  Playwright QA; Ruff/Pyright/ESLint/tsc clean.
+- 470 API tests (3 environment-dependent skips), 32 web unit tests, local
+  Playwright smoke, and hosted production Playwright QA; Ruff/Pyright/ESLint/tsc
+  clean.
 - Honest limitation: small synthetic set; not a legal benchmark; live models and
   the repair loop are not scored here.
 
@@ -128,7 +134,9 @@ Visual: eval dashboard screenshot with a “demo-scale” caption.
 
 **Live:** Supabase email/password auth, local role mapping, durable Postgres
 reports, rate limits, production login, settings, hosted QA, and runbook.
-**Deployed and running:** GDELT + Federal Register live connectors, hybrid
+**Deployed and running:** GDELT + Federal Register live connectors, the web
+scraper with labelled fallback, the RSS/Atom source (added 2026-12-12, not yet
+synced on the hosted pilot), hybrid
 modes, bounded repair loop, and scheduled ingestion. Federal Register live sync
 and dedupe are hosted-verified; GDELT falls back under its public rate limit.
 Hosted live inference is verified: `/healthz` reports `llm_live_ready=true`, and

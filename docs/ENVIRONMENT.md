@@ -35,13 +35,27 @@ Generate a demo secret with:
 openssl rand -hex 32
 ```
 
-`TEST_DATABASE_URL` is only for pytest. No other variables are required for the
-normal demo.
+No other variables are required for the normal demo. `TEST_DATABASE_URL` is
+reserved: it is defined in `app/core/config.py` and `.env.example`, but no code
+reads it today (pytest uses `DATABASE_URL`).
+
+### Application settings
+
+| Variable | Default | Read by |
+|---|---|---|
+| `APP_ENV` | `development` | Sentry environment, the production report-storage default (see [Report storage](#report-storage)), and the webhook URL policy (`http`/loopback only in `development`) |
+| `APP_NAME` | `Chowkidar` | App name in `/healthz`, `/api/v1/meta`, `/api/v1/public/status` and the startup log |
+| `API_URL` | `http://localhost:8000` | Reserved; the API does not read it. `scripts/preflight.py` reads `API_URL` from the environment as its target |
+| `WEB_URL` | `http://localhost:3000` | Canonical web origin; used for links in outbound webhook payloads |
+| `LOG_LEVEL` | `INFO` | Python logging level of the API |
 
 ### Frontend environment
 
-The web client reads only `NEXT_PUBLIC_API_URL`
-(`apps/web/src/lib/api/client.ts`). Next.js loads environment files from
+The web client reads `NEXT_PUBLIC_API_URL`
+(`apps/web/src/lib/api/client.ts`) and `NEXT_PUBLIC_SITE_URL`
+(`apps/web/src/app/layout.tsx`, the canonical site URL used as `metadataBase`
+for page metadata). `NEXT_PUBLIC_SENTRY_DSN` and `NEXT_PUBLIC_POSTHOG_KEY` in
+`.env.example` are reserved; no web code reads them. Next.js loads environment files from
 `apps/web/`, not the repository root. The localhost default means no web env file
 is needed. If the API is on another origin, set it in the shell or in
 `apps/web/.env.local`:
@@ -99,8 +113,9 @@ On `APP_ENV=production`, if `STORAGE_BACKEND` is **unset**, the API defaults to
 set.
 
 Optional `REPORT_STORAGE_BUCKET` defaults to `chowkidar-reports` for the API's
-Supabase Storage backend. `SUPABASE_STORAGE_BUCKET` is reserved for the
-document-ingestion path and is not the report bucket. Downloads always go through
+Supabase Storage backend. `SUPABASE_STORAGE_BUCKET` is reserved; not read by the
+current code (uploaded documents are parsed in memory and not stored), and it is
+not the report bucket. Downloads always go through
 the authenticated API; buckets should remain private.
 
 Report rows record `storage_backend`, `content_sha256`, and `size_bytes`. The
@@ -129,8 +144,9 @@ deployment needs a shared store. Clients receive `429` with `Retry-After`.
 
 `/healthz` exposes `llm_mode` and `llm_live_ready`; `llm_live_ready` is true only
 when the mode is `live` or `hybrid` and at least one provider is usable: a Gemini
-or Groq key, or `OLLAMA_ENABLED=true`. With `LLM_LOCAL_ONLY=true`, only Ollama
-counts. `LLAMACPP_ENABLED=true` also makes the live path ready (see below). Providers without a key (or a local runtime while disabled) are skipped instead of
+or Groq key, or a local runtime (`OLLAMA_ENABLED=true` or
+`LLAMACPP_ENABLED=true`). With `LLM_LOCAL_ONLY=true`, only the local runtimes
+(Ollama or llama.cpp) count. Providers without a key (or a local runtime while disabled) are skipped instead of
 being tried and failing.
 
 | Variable                          | Required             | Purpose                                       |
@@ -285,13 +301,13 @@ fallback remains available when a provider fails.
 | `hybrid` | Try the live connector; on failure, replay the fixture and label the run `fixture_fallback` with `status=degraded`. |
 | `live` | Try the live connector; on failure, record `live_failed` and return `502`. |
 
-Live connectors and scrapers are implemented for `gdelt`, `federal_register`, `rss` (RSS 2.0, RSS 1.0 and Atom feeds), and `web_scraper` (DOM table/card parsing and Playwright headless browser). Bangladesh Bank circulars can be synced live via the `web_scraper` connector or replayed via fixtures. EUR-Lex and UFLPA remain fixture-backed. The GDELT public endpoint is rate-limited to roughly one request every five seconds and may return `429` with an HTML body; the connector retries once, then hybrid mode falls back.
+Live connectors and scrapers are implemented for `gdelt`, `federal_register`, `rss` (RSS 2.0, RSS 1.0 and Atom feeds), and `web_scraper` (DOM table/card parsing and Playwright headless browser). Bangladesh Bank, EUR-Lex and DHS/UFLPA pages are read by the `web_scraper` connector; when a page cannot be read or parsed it returns built-in sample bulletins labelled `fixture_fallback` (hybrid) or `live_failed` (live), never `live`. On the hosted pilot EUR-Lex currently falls back (see [`LIMITATIONS.md`](LIMITATIONS.md#2-data-and-connectors)). The GDELT public endpoint is rate-limited to roughly one request every five seconds and may return `429` with an HTML body; the connector retries once, then hybrid mode falls back.
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `LIVE_CONNECTOR_TIMEOUT_SECONDS` | `25` | Per-request connector timeout |
 | `LIVE_CONNECTOR_MAX_RECORDS` | `10` | Maximum records requested per connector |
-| `LIVE_CONNECTOR_USER_AGENT` | `Chowkidar/0.1 (compliance-risk pilot)` | Polite user agent |
+| `LIVE_CONNECTOR_USER_AGENT` | `Chowkidar/0.1 (compliance-risk pilot; +https://github.com/A7reus/Chowkidar)` | Polite user agent |
 | `RSS_FEED_URLS` | empty | Comma-separated feed URLs that replace the seeded feed list of the RSS source. Empty uses the seeded feeds |
 | `RSS_MAX_ITEMS_PER_FEED` | `5` | Newest entries taken from each feed per sync (1–50); the source's `connector_config.max_items_per_feed` wins when set |
 | `RSS_MAX_BYTES` | `2097152` | Byte cap per feed response |
@@ -342,18 +358,21 @@ None of these are needed for the demo:
 | `WEBHOOK_TIMEOUT_SECONDS`, `WEBHOOK_MAX_ATTEMPTS` | Per-attempt timeout (default 5 s, max 30) and attempts including the first (default 3, max 5) |
 | `ENABLE_SCHEDULER`, `SCHEDULER_INTERVAL_MINUTES`, `SCHEDULER_RUN_ON_START` | In-process scheduler; the supported ingestion path |
 | `SENTRY_DSN` | Optional API error reporting |
-| `POSTHOG_KEY`, `POSTHOG_HOST` | Reserved; no current web/API client |
-| `PHOENIX_ENABLED`, `PHOENIX_COLLECTOR_ENDPOINT` | Optional tracing; dependencies are not installed by default |
+| `POSTHOG_KEY`, `POSTHOG_HOST`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_SENTRY_DSN` | Reserved; not read by the current code |
+| `PHOENIX_ENABLED`, `PHOENIX_COLLECTOR_ENDPOINT` | Reserved; not read by the current code (no tracing is wired) |
 | `EMBEDDING_MODE` | `mock` (hash vectors, offline), `live` (local BGE-M3 + reranker; FlagEmbedding not installed by default), or `api` (hosted model via LiteLLM; hosted pilot uses this). Search reports the backend that actually answered (`api`, `live`, or `mock` on fallback) |
 | `EMBEDDING_API_MODEL`, `EMBEDDING_DIM` | Default `gemini/gemini-embedding-001` truncated to 1024 dimensions to match the pgvector column; vectors are L2-normalised. Uses `GEMINI_API_KEY` |
+| `EMBEDDING_API_BATCH_SIZE` | Default `32`. Texts sent per embedding call in `EMBEDDING_MODE=api` |
 | `EMBEDDING_MODEL`, `RERANKER_MODEL` | BGE-M3 / BGE reranker for `EMBEDDING_MODE=live`. In `api` mode reranking blends query–chunk cosine similarity (0.6) with lexical overlap (0.4) |
 | `RAG_CONTEXTUAL_MODE` | `template` prepends document, jurisdiction, and section; `llm` adds a model-written situating context per chunk, one call per document, before embedding and full-text indexing. Failures keep the template and record `contextual_fallback` |
 | `RAG_CONTEXT_TIMEOUT_SECONDS` | Per-call timeout for context generation (default 60) |
 | `RAG_SEMANTIC_CHUNKING`, `RAG_SEMANTIC_BREAKPOINT_PERCENTILE` | Inside each legal section, split where adjacent-sentence embedding distance exceeds this percentile; sections no longer than the chunk size stay whole |
-| `LOCAL_STORAGE_DIR`, `REPORT_STORAGE_DIR`, `UPLOAD_STORAGE_DIR` | Optional paths; `REPORT_STORAGE_DIR` is used only by `STORAGE_BACKEND=local` |
+| `REPORT_STORAGE_DIR` | Report directory, used only by `STORAGE_BACKEND=local` |
+| `LOCAL_STORAGE_DIR`, `UPLOAD_STORAGE_DIR` | Reserved; not read by the current code (uploads are parsed in memory and not written to disk) |
 | `WAREHOUSE_PATH`, `WAREHOUSE_EXPORT_DIR`, `WAREHOUSE_SYNC_TTL_SECONDS`, `WAREHOUSE_MAX_ROWS`, `WAREHOUSE_QUERY_TIMEOUT_SECONDS` | In-process DuckDB analytical warehouse configuration; defaults to in-memory |
-| `CHOWKIDAR_API_URL`, `CHOWKIDAR_DEMO_ROLE`, `CHOWKIDAR_MCP_TOKEN` | Read-only MCP servers (`chowkidar-risk` and `chowkidar-evidence`) |
-| `CHOWKIDAR_MCP_HTTP_TOKEN`, `CHOWKIDAR_MCP_HOST`, `CHOWKIDAR_MCP_PORT` | HTTP/SSE MCP transport (port 8765 for risk, port 8766 for evidence); token required by default |
+| `CHOWKIDAR_API_URL`, `CHOWKIDAR_DEMO_ROLE`, `CHOWKIDAR_MCP_TOKEN` | REST API base URL, demo role and optional static bearer token used by the three read-only MCP servers (`chowkidar-risk`, `chowkidar-evidence`, `chowkidar-warehouse`), which all call the REST API |
+| `CHOWKIDAR_MCP_HTTP_TOKEN`, `CHOWKIDAR_MCP_HOST` | HTTP/SSE transport for all three read-only MCP servers (`chowkidar-risk`, `chowkidar-evidence`, `chowkidar-warehouse`); the token is required by default; host default `127.0.0.1` |
+| `CHOWKIDAR_MCP_PORT`, `CHOWKIDAR_MCP_EVIDENCE_PORT`, `CHOWKIDAR_MCP_WAREHOUSE_PORT` | HTTP/SSE ports: `8765` (risk), `8766` (evidence), `8767` (warehouse) |
 | `MCP_FETCH_ENABLED`, `MCP_FETCH_TIMEOUT_SECONDS`, `MCP_FETCH_MAX_CHARS` | Third-party Fetch MCP server that the API consumes as a client (see below) |
 
 ### Fetch MCP client (third-party MCP server)

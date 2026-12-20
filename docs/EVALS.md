@@ -84,6 +84,21 @@ curl -sS -X POST http://localhost:8000/api/v1/evals/run \
 The result is persisted in `eval_runs`; the `/evals` page shows the latest
 summary and per-case notes.
 
+The golden set and the retrieval eval run locally; CI runs lint, type checks,
+pytest, Vitest and the web build, not these evals.
+
+### Paraphrase retrieval eval
+
+```bash
+make retrieval-eval
+```
+
+A separate, smaller check of evidence retrieval: paraphrase queries are run
+against the seeded evidence chunks and scored with MRR@5. With contextual
+retrieval and semantic chunking, MRR@5 rose from 0.667 to 1.000 on 5 paraphrase
+queries over 14 chunks. That shows the effect but is not a benchmark (see
+[`LIMITATIONS.md`](LIMITATIONS.md)).
+
 ---
 
 ## 4. Limitations
