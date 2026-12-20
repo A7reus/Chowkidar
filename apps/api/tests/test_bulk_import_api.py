@@ -114,6 +114,29 @@ async def test_oversized_upload_is_413(
 
 
 @pytest.mark.asyncio
+async def test_upload_without_content_length_is_411(client: httpx.AsyncClient) -> None:
+    boundary = "chowkidar-test"
+    body = (
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="file"; filename="a.txt"\r\n'
+        "Content-Type: text/plain\r\n\r\n"
+        "hello\r\n"
+        f"--{boundary}--\r\n"
+    ).encode()
+
+    async def chunked() -> AsyncIterator[bytes]:
+        yield body  # a streamed body is sent chunked, with no Content-Length
+
+    async with client:
+        response = await client.post(
+            "/api/v1/sources/uploads",
+            headers={**ANALYST, "content-type": f"multipart/form-data; boundary={boundary}"},
+            content=chunked(),
+        )
+    assert response.status_code == 411
+
+
+@pytest.mark.asyncio
 async def test_disguised_file_is_415(client: httpx.AsyncClient) -> None:
     async with client:
         response = await client.post(

@@ -2817,8 +2817,6 @@ export interface components {
             format: "parquet" | "csv";
             /** File Name */
             file_name: string;
-            /** Path */
-            path: string;
             /** Row Count */
             row_count: number;
             /** Size Bytes */

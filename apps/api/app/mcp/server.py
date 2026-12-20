@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
+import uuid
 from typing import Any
 
 import httpx
@@ -170,7 +171,13 @@ async def list_open_risks(
 @mcp.tool
 async def get_risk(risk_id: str) -> dict[str, Any]:
     """Return one risk with its score breakdown, evidence citations, actions, and approvals."""
-    data = await api.get(f"/api/v1/risks/{risk_id}")
+    try:
+        # Parsing as a UUID keeps the id from carrying path segments such as
+        # "../evals/summary" that would reach other endpoints.
+        parsed_id = uuid.UUID(risk_id.strip())
+    except ValueError as exc:
+        raise ValueError("risk_id must be a risk UUID") from exc
+    data = await api.get(f"/api/v1/risks/{parsed_id}")
     return {
         "id": data.get("id"),
         "title": data.get("title"),

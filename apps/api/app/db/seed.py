@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 import uuid
@@ -7,11 +8,12 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
 from app.core.auth import DEMO_USERS, Role
-from app.core.config import ROOT_DIR
+from app.core.config import ROOT_DIR, get_settings
 from app.db.base import Base
 from app.db.models import (
     AgentRun,
@@ -466,7 +468,33 @@ async def seed() -> dict[str, int]:
     return counts
 
 
-def main() -> None:
+LOCAL_DATABASE_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "postgres", ""})
+
+
+def database_host(url: str) -> str:
+    return (make_url(url).host or "").lower()
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        description="Reset the database to the deterministic demo baseline."
+    )
+    parser.add_argument(
+        "--allow-remote",
+        action="store_true",
+        help=(
+            "Seed a non-local database. Only for a brand-new, empty project: the seed "
+            "truncates every table, including users, which breaks Supabase logins."
+        ),
+    )
+    args = parser.parse_args(argv)
+    host = database_host(get_settings().database_url)
+    if host not in LOCAL_DATABASE_HOSTS and not args.allow_remote:
+        raise SystemExit(
+            f"Refusing to seed non-local database host {host!r}: the seed truncates every "
+            "table, including users. For an existing hosted pilot use "
+            "scripts/reset_hosted.py; for a brand-new empty project pass --allow-remote."
+        )
     counts = asyncio.run(seed())
     print("Seed complete:")
     for key, value in counts.items():

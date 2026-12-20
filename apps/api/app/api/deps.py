@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.core.auth import (
     Role,
@@ -67,7 +68,7 @@ async def get_current_user(
                 headers={"WWW-Authenticate": "Bearer"},
             )
         try:
-            token_user = decode_supabase_token(token)
+            token_user = await run_in_threadpool(decode_supabase_token, token)
         except Exception as exc:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -127,15 +128,3 @@ def require_internal_key(
             detail="Invalid internal automation key",
         )
     return True
-
-
-def optional_token_user(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
-) -> UserContext | None:
-    token = credentials.credentials if credentials else None
-    if not token:
-        return None
-    try:
-        return decode_dev_token(token)
-    except Exception:
-        return None

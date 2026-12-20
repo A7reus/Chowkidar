@@ -128,3 +128,25 @@ def test_mcp_http_rejects_token_with_allow_unauthenticated(monkeypatch) -> None:
     with pytest.raises(SystemExit):
         server.main(["--transport", "http", "--allow-unauthenticated"])
     assert calls == []
+
+
+@pytest.mark.parametrize("risk_id", ["../evals/summary?x=1", "not-a-uuid", ""])
+def test_get_risk_refuses_ids_that_are_not_uuids(monkeypatch, risk_id: str) -> None:
+    async def must_not_call(*_args, **_kwargs):
+        raise AssertionError("no request should be sent for an invalid id")
+
+    monkeypatch.setattr(api, "get", must_not_call)
+    with pytest.raises(ValueError, match="risk UUID"):
+        asyncio.run(server.get_risk(risk_id))
+
+
+def test_get_risk_requests_the_canonical_uuid_path(monkeypatch) -> None:
+    seen: list[str] = []
+
+    async def fake_get(path: str, **_kwargs):
+        seen.append(path)
+        return {}
+
+    monkeypatch.setattr(api, "get", fake_get)
+    asyncio.run(server.get_risk(" 00000000-0000-0000-0000-000000000ABC "))
+    assert seen == ["/api/v1/risks/00000000-0000-0000-0000-000000000abc"]

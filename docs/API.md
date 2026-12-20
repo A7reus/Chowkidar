@@ -120,8 +120,8 @@ unless marked **public**.
 | `POST` | `/api/v1/warehouse/query` | analyst/admin | Execute preset OLAP view, or sandboxed read-only SQL (admin only) |
 | `GET` | `/api/v1/warehouse/views/{view}` | analyst/admin | Read-only GET form of a preset view (same result as `POST /query`) |
 | `GET` | `/api/v1/warehouse/insights` | any | Signal-volume anomalies, risk-score statistics, supplier concentration and the severity × likelihood matrix over the DuckDB snapshot; optional `as_of`, `refresh` |
-| `POST` | `/api/v1/warehouse/export` | analyst/admin | Export warehouse table as Parquet (ZSTD) or CSV |
-| `GET` | `/api/v1/warehouse/exports/{file}` | analyst/admin | Download exported warehouse dataset |
+| `POST` | `/api/v1/warehouse/export` | analyst/admin | Export warehouse table as Parquet (ZSTD) or CSV; `audit_events` is admin only |
+| `GET` | `/api/v1/warehouse/exports/{file}` | analyst/admin | Download exported warehouse dataset (audit exports: admin only) |
 | `GET` | `/api/v1/evals/summary` | analyst/admin | Latest eval metrics |
 | `POST` | `/api/v1/evals/run` | analyst/admin | Re-run golden set; rate-limited |
 | `GET` | `/api/v1/reports` | any | Report metadata |
@@ -256,8 +256,9 @@ nosniff`, and an ETag derived from the checksum.
 ### Bulk import
 
 Both endpoints take `multipart/form-data` with one `file` field. A request
-whose `Content-Length` exceeds the cap is refused with `413` before the body
-is parsed. The file is parsed in memory; Chowkidar does not write it to disk
+without a `Content-Length` header is refused with `411`, and one whose
+`Content-Length` exceeds the cap is refused with `413` before the body is
+parsed. The file is parsed in memory; Chowkidar does not write it to disk
 (Starlette may spool a multipart part over 1 MiB to a temporary file that is
 deleted when the request ends). Both endpoints write a hash-chained audit
 event.

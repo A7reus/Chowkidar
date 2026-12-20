@@ -19,6 +19,16 @@ def canonical_json(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
 
 
+def _utc(value: datetime) -> datetime:
+    """Express a timestamp in UTC so hashing does not depend on the session time zone.
+
+    Events are written with UTC timestamps, but Postgres returns timestamptz in
+    the connection's TimeZone; a non-UTC session would otherwise change the
+    ISO string and report every event as a hash mismatch.
+    """
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
 def _hash_payload(
     *,
     prev_hash: str,
@@ -38,7 +48,7 @@ def _hash_payload(
         "entity_type": entity_type,
         "entity_id": entity_id,
         "payload": payload,
-        "created_at": created_at.isoformat(),
+        "created_at": _utc(created_at).isoformat(),
     }
     return hashlib.sha256(canonical_json(body).encode("utf-8")).hexdigest()
 

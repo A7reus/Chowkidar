@@ -164,8 +164,9 @@ class Settings(BaseSettings):
     rss_max_bytes: int = Field(default=2 * 1024 * 1024, ge=10_000, le=20 * 1024 * 1024)
 
     # Bulk import: supplier registry (CSV/XLSX) and document upload
-    # (PDF/TXT/Markdown/HTML). Files are parsed in memory and never written
-    # to disk; only extracted text and provenance are stored.
+    # (PDF/TXT/Markdown/HTML). Files are parsed in memory (Starlette may spool a
+    # large part to a temporary file for the request); only extracted text and
+    # provenance are stored.
     supplier_import_max_bytes: int = Field(default=1024 * 1024, ge=1024, le=20 * 1024 * 1024)
     supplier_import_max_rows: int = Field(default=1000, ge=1, le=10_000)
     document_upload_max_bytes: int = Field(
@@ -240,6 +241,10 @@ class Settings(BaseSettings):
             raise ValueError("RAG_CONTEXTUAL_MODE must be 'template' or 'llm'")
         if self.storage_backend not in {"local", "database", "supabase"}:
             raise ValueError("STORAGE_BACKEND must be local, database, or supabase")
+        if self.is_production and self.auth_mode != "supabase":
+            # The dev adapter trusts self-signed tokens and, with DEMO_MODE, an
+            # X-Demo-Role header; a production deploy must never fall back to it.
+            raise ValueError("AUTH_MODE=supabase is required when APP_ENV=production")
         if self.auth_mode == "supabase" and (not self.supabase_url or not self.supabase_anon_key):
             raise ValueError(
                 "SUPABASE_URL and SUPABASE_ANON_KEY are required when AUTH_MODE=supabase"
