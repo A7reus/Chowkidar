@@ -1105,7 +1105,13 @@ export interface components {
             /** Automated */
             automated: boolean;
         };
-        /** ActionUpdateRequest */
+        /**
+         * ActionUpdateRequest
+         * @description Fields an analyst may edit on a remediation action.
+         *
+         *     The statuses pending_approval, approved and rejected are set only by the
+         *     approval workflow, and work can start only after a human approver approves.
+         */
         ActionUpdateRequest: {
             /** Status */
             status?: ("draft" | "pending_approval" | "approved" | "in_progress" | "done" | "rejected") | null;
@@ -1154,11 +1160,8 @@ export interface components {
              * Format: uuid
              */
             action_id: string;
-            /**
-             * Assigned To
-             * @default approver@chowkidar.demo
-             */
-            assigned_to: string;
+            /** Assigned To */
+            assigned_to?: string | null;
             /**
              * Note
              * @default

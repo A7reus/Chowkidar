@@ -18,6 +18,8 @@ from app.schemas import (
     RiskUpdateRequest,
 )
 from app.services.risks import (
+    ActionTransitionError,
+    NoApproverError,
     create_action,
     get_risk,
     get_risk_lineage,
@@ -115,7 +117,10 @@ async def patch_action(
     session: SessionDep,
     user: AnalystUser,
 ) -> ActionOut:
-    action = await update_action(session, action_id, payload, user)
+    try:
+        action = await update_action(session, action_id, payload, user)
+    except ActionTransitionError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     if action is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Action not found")
     await session.commit()
@@ -129,7 +134,12 @@ async def create_approval(
     session: SessionDep,
     user: AnalystUser,
 ) -> ApprovalOut:
-    approval = await request_approval(session, risk_id, payload, user)
+    try:
+        approval = await request_approval(session, risk_id, payload, user)
+    except NoApproverError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
     if approval is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
