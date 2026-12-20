@@ -1,8 +1,8 @@
 # Chowkidar — Data Sources & Ingestion Notes
 
-**Last updated:** 2026-10-26
+**Last updated:** 2026-12-20 (status line and connector table; the catalog below dates from 2026-10-26)
 
-**Status:** Two live connectors implemented and deployed (GDELT + US Federal Register); three streams remain fixture-backed. `DATA_MODE=hybrid` is implemented and hosted-enabled; Federal Register live sync and dedupe are hosted-verified. `DATA_MODE=live` is implemented but externally rate-limited for GDELT; a hard failure is surfaced as `live_failed`. The scheduler fired its first hosted cycle on 2026-10-26; GDELT fell back to fixtures and Federal Register returned 0 new signals due to dedupe.
+**Status:** Six monitored streams plus uploaded documents. GDELT and the US Federal Register have live API connectors; the `rss` connector reads seven government RSS/Atom feeds (on the hosted pilot since 2026-12-12, not yet synced there); the `web_scraper` connector reads the Bangladesh Bank, EUR-Lex and DHS/UFLPA pages and, when a page cannot be read or parsed, returns built-in sample bulletins labelled `fixture_fallback` (hybrid) or `live_failed` (live), never `live`. On the hosted pilot EUR-Lex currently falls back (see [`LIMITATIONS.md`](LIMITATIONS.md#2-data-and-connectors)). The seeded demo signals are fixture excerpts. `DATA_MODE=hybrid` is implemented and hosted-enabled; Federal Register live sync and dedupe are hosted-verified. `DATA_MODE=live` is implemented but externally rate-limited for GDELT; a hard failure is surfaced as `live_failed`. The scheduler fired its first hosted cycle on 2026-10-26; GDELT fell back to fixtures and Federal Register returned 0 new signals due to dedupe.
 
 **Purpose:** Track source access, reliability, licensing, and demo usage. Update as connectors are tested.
 
@@ -18,7 +18,7 @@ Chowkidar needs **at least two distinct external data streams** plus internal co
 | Risk signals | GDELT news, OpenSanctions, UFLPA entity list | Detect supplier/counterparty risk and trigger due diligence |
 | Internal documents | Supplier list, policies, contracts, audit reports | Provide the company context for mapping and remediation |
 
-**What is actually wired:** six distinct streams plus user uploads. GDELT, the US Federal Register, RSS/Atom government newsroom feeds, and web-scraped regulatory circulars have real connectors in `apps/api/app/connectors/`, with normalization, dedupe by `(source_id, external_id)`, evidence chunking, and honest mode labels. Bangladesh Bank circulars can be synced live via the `web_scraper` connector (DOM + Playwright) or replayed via fixtures. EUR-Lex and UFLPA/DHS have fixture backups. The seed contains 13 signals across the original five streams; the RSS source and the "Uploaded documents" source start empty and unsynced. Analysts can also upload PDF/TXT/Markdown/HTML documents and import a supplier registry (CSV/XLSX), see §2.4a. The catalog below distinguishes implemented connectors from design targets; it is not a claim that every listed API is called.
+**What is actually wired:** six distinct streams plus user uploads. GDELT, the US Federal Register, RSS/Atom government newsroom feeds, and web-scraped regulatory circulars have real connectors in `apps/api/app/connectors/`, with normalization, dedupe by `(source_id, external_id)`, evidence chunking, and honest mode labels. Bangladesh Bank, EUR-Lex and UFLPA/DHS pages are read by the `web_scraper` connector (DOM + Playwright), with fixture replay and labelled sample-bulletin fallback; EUR-Lex currently falls back on the hosted pilot. The seed contains 13 signals across the original five streams; the RSS source and the "Uploaded documents" source start empty and unsynced. Analysts can also upload PDF/TXT/Markdown/HTML documents and import a supplier registry (CSV/XLSX), see §2.4a. The catalog below distinguishes implemented connectors from design targets; it is not a claim that every listed API is called.
 
 **Live connector & scraper contract**
 
@@ -26,7 +26,9 @@ Chowkidar needs **at least two distinct external data streams** plus internal co
 |---|---|---|---|---|
 | `federal_register` | `https://www.federalregister.gov/api/v1/documents.json` | none | document number, title, abstract, publication date, URL, agencies | Filters by trade/supply-chain terms; 8 relevant rules in a local run |
 | `gdelt` | `https://api.gdeltproject.org/api/v2/doc/doc` | none | article URL, title, seen date, domain, source country, language | Public rate limit ~1 request / 5 s; returns `429` and rate-limit HTML; hybrid mode falls back to fixtures |
-| `web_scraper` | Bangladesh Bank circulars / HTML portals | none | external_id, title, summary, raw_text, url, jurisdiction, severity, date, circular_no | DOM HTML table/card parser (`beautifulsoup4`) with optional Playwright headless Chromium; CLI: `scripts/scrape_regulatory_bulletins.py` (`make scrape-bulletins`) |
+| `web_scraper` | Bangladesh Bank circulars, EUR-Lex and DHS/UFLPA pages | none | external_id, title, summary, raw_text, url, jurisdiction, severity, date, circular_no | DOM HTML table/card parser (`beautifulsoup4`) with optional Playwright headless Chromium; CLI: `scripts/scrape_regulatory_bulletins.py` (`make scrape-bulletins`). A page that cannot be read or parsed yields built-in sample bulletins labelled `fixture_fallback`/`live_failed`, never `live` |
+| `rss` | Seven public government RSS 2.0 / RSS 1.0 / Atom feeds (GOV.UK, UK OFSI, US CBP, USTR, European Commission), stored on the `trade_feeds` source; `RSS_FEED_URLS` overrides | none | external_id, title, summary, url, jurisdiction, severity, published date, feed label | Parsed with `defusedxml`; byte cap `RSS_MAX_BYTES`; `RSS_MAX_ITEMS_PER_FEED` per sync; one failing feed does not hide the others. General newsrooms, so many items are left to triage |
+| `upload` | `POST /api/v1/sources/uploads` ("Uploaded documents" source) | bearer (analyst/admin) | external_id `upload:<sha256>`, title, raw text, jurisdiction, upload provenance | Not synced; filled only by uploads. PDF text layer (no OCR), TXT, Markdown, HTML; see §2.4a |
 
 **Ingestion modes**
 

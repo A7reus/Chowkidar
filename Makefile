@@ -1,4 +1,4 @@
-.PHONY: setup services-up services-down migrate seed api web dev demo test e2e lint typecheck fmt evals api-types mcp mcp-http mcp-risk mcp-risk-http mcp-evidence mcp-evidence-http mcp-warehouse mcp-warehouse-http mcp-fetch-smoke mcp-tunnel ollama-pull ollama-pull-all test-local-models test-llamacpp scrape-bulletins docker check reset
+.PHONY: setup services-up services-all services-down migrate seed api web dev demo test e2e lint typecheck fmt evals api-types mcp mcp-http mcp-risk mcp-risk-http mcp-evidence mcp-evidence-http mcp-warehouse mcp-warehouse-http mcp-fetch-smoke mcp-tunnel ollama-pull ollama-pull-all test-local-models test-llamacpp scrape-bulletins docker check reset
 
 setup:
 	pnpm install
@@ -123,14 +123,14 @@ test-llamacpp:
 
 # Scrape regulatory circulars and compliance bulletins via the web scraper connector
 scrape-bulletins:
-	python3 scripts/scrape_regulatory_bulletins.py --sample
+	cd apps/api && uv run python ../../scripts/scrape_regulatory_bulletins.py --sample
 
 docker:
 	docker build -f apps/api/Dockerfile -t chowkidar-api .
 
 reset:
 	docker compose -f infra/docker-compose.yml down -v
-	docker compose -f infra/docker-compose.yml up -d postgres neo4j
+	docker compose -f infra/docker-compose.yml up -d --wait postgres neo4j
 	$(MAKE) migrate
 	$(MAKE) seed
 

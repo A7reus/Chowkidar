@@ -61,10 +61,13 @@ interface has three jobs:
 /login
   └─ Supabase email/password (hosted) or demo role cards (local)
 
+/docs                  Public product page: how it works, live aggregate status
+                       from GET /api/v1/public/status (no login), en/bn
+
 /app
   ├─ /dashboard        Exposure summary, priority queue, source health, pipeline run
   ├─ /signals          Raw stream items, filters, source text, linked risk
-  ├─ /sources          Five streams, connector, mode, health, sync action
+  ├─ /sources          Six streams + uploads, connector, mode, health, sync action, document upload
   ├─ /risks            Filterable risk register
   │   └─ /risks/[id]   Score breakdown, evidence, actions, approvals, status
   ├─ /approvals        Pending decisions, approve/reject with rationale
@@ -96,7 +99,7 @@ interface has three jobs:
 Login → Dashboard
   1. Read the exposure strip: open risks, critical/high, pending approvals.
   2. Scan the priority queue: top 5 by score, with supplier and verification.
-  3. Check source health: five streams, mode badge, last sync.
+  3. Check source health: six streams plus uploads, mode badge, last sync.
   4. If a run exists, read the pipeline panel: ingest → … → verify → repair.
   5. Open the top risk, not a generic list.
 ```
@@ -130,7 +133,7 @@ Approvals (approver/admin)
 
 ```text
 Sources
-  1. Read the banner: five streams, live where the source allows.
+  1. Read the banner: six streams plus uploads, live where the source allows.
   2. Each card shows role, jurisdiction, cadence, mode badge, status, last sync.
   3. Click Sync now.
   4. The API returns mode = live | fixture | fixture_fallback | live_failed.
@@ -234,11 +237,11 @@ Audit (admin)
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ Sources                                      [5 streams]                    │
-│ Five streams, live where the source allows.                                  │
+│ Sources                                      [6 streams]                    │
+│ Six streams + uploads, live where the source allows.                         │
 │ ┌──────────────────────────────────────────────────────────────────────────┐ │
-│ │ i  Bangladesh Bank and EUR-Lex are primary fixture-backed streams.       │ │
-│ │    UFLPA is supporting evidence. GDELT and the US Federal Register run    │ │
+│ │ i  Bangladesh Bank, EUR-Lex and UFLPA are read by the web scraper.       │ │
+│ │    GDELT, the US Federal Register and RSS/Atom feeds run                  │ │
 │ │    through live connectors in hybrid mode. A fallback is labelled and     │ │
 │ │    is never reported as a live sync.                                      │ │
 │ └──────────────────────────────────────────────────────────────────────────┘ │
@@ -432,7 +435,7 @@ Audit (admin)
 | `ScoreRing` | Dashboard, risk detail | Deterministic score, priority label |
 | `StatusBadge` | Risks, approvals, runs | Word + tone, never color-only |
 | `PriorityQueue` | Dashboard | Ranked top risks |
-| `SourceHealthPanel` | Dashboard | Five streams, mode, status |
+| `SourceHealthPanel` | Dashboard | Six streams plus uploads, mode, status |
 | `PipelinePanel` | Dashboard | Seven stages + repair count, run action |
 | `TrendChart` | Dashboard | 14-day signal/risk trend |
 | `LatestSignals` | Dashboard | Recent stream items |

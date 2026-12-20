@@ -78,30 +78,30 @@ Response:
 ## 2. Core endpoints
 
 `GET /healthz` is public. Everything under `/api/v1` requires a bearer token
-unless noted.
+unless marked **public**.
 
 | Method | Path | Roles | Notes |
 |---|---|---|---|
 | `GET` | `/healthz` | public | DB, auth, demo, LLM, data mode, connector/scheduler readiness, deployed revision |
-| `GET` | `/api/v1/meta` | any | Company, six streams with connector/mode, live readiness, storage backend |
+| `GET` | `/api/v1/meta` | **public** | Company, six streams with connector/mode, live readiness, storage backend |
 | `GET` | `/api/v1/dashboard/summary` | any | Counts, posture, sources, recent runs |
 | `GET` | `/api/v1/signals` | any | Filters: source, severity, status, search |
 | `GET` | `/api/v1/signals/{id}` | any | Signal detail |
+| `POST` | `/api/v1/signals/{id}/enrich` | analyst/admin | Fetch the signal's source page through the Fetch MCP server and store it beside the evidence; `409` unless `MCP_FETCH_ENABLED=true`; rate-limited; see [`MCP.md`](MCP.md) |
 | `GET` | `/api/v1/sources` | any | Source health, `last_sync_mode`, `last_signal_count`, sanitized `last_error` |
 | `POST` | `/api/v1/sources/{id}/sync` | analyst/admin | Sync one source; `fixture`, `hybrid`, or `live` per `DATA_MODE`; rate-limited. The "Uploaded documents" source returns `409` (it is filled by uploads, not synced) |
 | `POST` | `/api/v1/sources/uploads` | analyst/admin | Multipart document upload (PDF/TXT/Markdown/HTML) → one signal with evidence chunks; see [Bulk import](#bulk-import); rate-limited |
 | `GET` | `/api/v1/risks` | any | Filters: priority, status, search |
-| `POST` | `/api/v1/risks` | analyst/admin | Create a manual risk |
 | `GET` | `/api/v1/risks/{id}` | any | Score breakdown, evidence, actions |
+| `PATCH` | `/api/v1/risks/{id}` | analyst/admin | Change the risk status |
 | `GET` | `/api/v1/risks/{id}/lineage` | any | Source → signal → obligation → risk chain, trace ID, reports, audit events |
 | `POST` | `/api/v1/risks/{id}/actions` | analyst/admin | Add a remediation action |
-| `GET` | `/api/v1/risks/{id}/approvals` | any | Approval history |
-| `GET` | `/api/v1/actions/{id}` | any | Action detail |
+| `POST` | `/api/v1/risks/{id}/approvals` | analyst/admin | Request approval for one of the risk's actions (`action_id`, optional `assigned_to`, `note`) |
 | `PATCH` | `/api/v1/actions/{id}` | analyst/admin | Update status/owner/due date |
 | `GET` | `/api/v1/approvals` | any | Queue; filters by status |
 | `GET` | `/api/v1/approvals/pending-count` | any | Badge count |
-| `POST` | `/api/v1/approvals/{id}/decision` | approver/admin | Approve/reject; rationale required; rate-limited |
-| `GET` | `/api/v1/audit` | any | Filtered audit events |
+| `POST` | `/api/v1/approvals/{id}/decision` | approver/admin | Approve/reject; rationale required (the API accepts 5–3000 characters; the web form asks for at least 12); rate-limited |
+| `GET` | `/api/v1/audit` | admin | Filtered audit events |
 | `GET` | `/api/v1/audit/verify` | admin | Recompute the hash chain |
 | `POST` | `/api/v1/pipeline/run` | analyst/admin | Run LangGraph pipeline synchronously and return the result; rate-limited |
 | `POST` | `/api/v1/pipeline/runs` | analyst/admin | Start a run in the background; `202` with `run` and `events_url`; `409` (with `detail.run_id`) if one is already running; rate-limited |
@@ -117,7 +117,9 @@ unless noted.
 | `POST` | `/api/v1/suppliers/import` | analyst/admin | Multipart CSV/XLSX supplier-registry import with per-row report and `dry_run`; rate-limited |
 | `GET` | `/api/v1/warehouse/summary` | any | DuckDB warehouse tables, row counts, and status |
 | `POST` | `/api/v1/warehouse/sync` | analyst/admin | Refresh in-process DuckDB snapshot from Postgres |
-| `POST` | `/api/v1/warehouse/query` | analyst/admin | Execute preset OLAP view or sandboxed read-only SQL |
+| `POST` | `/api/v1/warehouse/query` | analyst/admin | Execute preset OLAP view, or sandboxed read-only SQL (admin only) |
+| `GET` | `/api/v1/warehouse/views/{view}` | analyst/admin | Read-only GET form of a preset view (same result as `POST /query`) |
+| `GET` | `/api/v1/warehouse/insights` | any | Signal-volume anomalies, risk-score statistics, supplier concentration and the severity × likelihood matrix over the DuckDB snapshot; optional `as_of`, `refresh` |
 | `POST` | `/api/v1/warehouse/export` | analyst/admin | Export warehouse table as Parquet (ZSTD) or CSV |
 | `GET` | `/api/v1/warehouse/exports/{file}` | analyst/admin | Download exported warehouse dataset |
 | `GET` | `/api/v1/evals/summary` | analyst/admin | Latest eval metrics |
@@ -335,6 +337,7 @@ Rate limits are process-local:
 
 ## 5. MCP
 
-The read-only FastMCP server is separate from the REST API. See
-[`MCP.md`](MCP.md). It exposes evidence, risks, approvals, and the graph; it has
-no mutation tools.
+Three read-only FastMCP servers are separate from the REST API:
+`chowkidar-risk`, `chowkidar-evidence` and `chowkidar-warehouse`. They expose
+risks, approvals, evidence, the graph and warehouse statistics, and have no
+mutation tools. See [`MCP.md`](MCP.md).

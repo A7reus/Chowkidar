@@ -11,6 +11,12 @@
   admin and viewer accounts. This is not a claim of commercial SaaS readiness;
   see [`LIMITATIONS.md`](LIMITATIONS.md).
 
+> **Later hosted checks:** this file was last updated on 2026-10-31. Hosted
+> checks after that date (finals PRs #7–#23, the 2026-12-11 preflight, the
+> 2026-12-12 data cleanup and the added RSS/Atom and uploads sources) are
+> recorded in the log of [`GAP_ANALYSIS.md`](GAP_ANALYSIS.md) and in
+> [`SUBMISSION.md`](SUBMISSION.md).
+
 > **Latest deploy (2026-10-31):** revision `2e95cd283d46` adds the risk-lineage
 > endpoint and the risk-detail lineage panel. GitHub Actions CI is green for
 > `2e95cd2`. `/healthz` returns `status=ok`, `database=ok`,
@@ -147,7 +153,7 @@ cold-start behavior.
 
 - CI is green for the Netlify migration and QA-evidence docs commits, including
   `021c8b6` (API and web jobs).
-- `make check` passes: 106 API tests and 8 web tests (current; the initial hosted QA baseline was 57 API tests).
+- `make check` passed: 106 API tests and 8 web tests (as of 2026-10-31; the initial hosted QA baseline was 57 API tests).
 - Local Playwright demo smoke passes 4/4.
 
 Baseline confirmed on the hosted API: 8 risks, 3 critical, 4 pending approvals.
@@ -252,9 +258,9 @@ configured as a fallback; no Supabase or database secrets belong there.
 | `RATE_LIMIT_ENABLED` | `true` |
 | `AUTH_RATE_LIMIT_PER_MINUTE` | `10` |
 | `MUTATION_RATE_LIMIT_PER_MINUTE` | `30` |
-| `LOCAL_STORAGE_DIR` | `/tmp` |
-| `UPLOAD_STORAGE_DIR` | `/tmp/uploads` |
-| `NEO4J_*`, `SENTRY_DSN`, `POSTHOG_KEY` | Blank for the pilot |
+| `LOCAL_STORAGE_DIR` | `/tmp` (reserved; not read by the current code) |
+| `UPLOAD_STORAGE_DIR` | `/tmp/uploads` (reserved; not read by the current code) |
+| `NEO4J_*`, `SENTRY_DSN`, `POSTHOG_KEY` | Blank for the pilot (`POSTHOG_KEY` is reserved; not read by the current code) |
 | `GEMINI_API_KEY`, `GROQ_API_KEY` | Set in Render; secret values are not in git. Hosted live inference verified on 2026-10-27 |
 
 `CORS_ORIGINS` is a comma-separated list of exact origins. `WEB_URL` is a single
@@ -294,7 +300,9 @@ placeholders, never the Supabase password/URI, JWTs, or provider keys.
   next run `10:29:36Z`). Render Free spin-down still pauses the in-process
   scheduler. Federal
   Register live sync is hosted-verified; GDELT falls back under its public rate
-  limit. Three streams remain fixture-backed. Supabase Storage, Neo4j, and n8n
+  limit. At that date three streams were fixture-backed; they are now read by
+  the web scraper with a labelled sample fallback, and an RSS/Atom source was
+  added on 2026-12-12 (see [`DATA_SOURCES.md`](DATA_SOURCES.md)). Supabase Storage, Neo4j, and n8n
   are not part of the hosted pilot. The Supabase Storage code path exists;
   Postgres is the active report backend.
 - Rate limits are process-local and sized for one Render instance. Browser

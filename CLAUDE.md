@@ -19,7 +19,7 @@ Next.js version differs from older training data).
 
 ```bash
 make setup            # install API (uv) and web (pnpm) dependencies
-make services-up      # local Postgres (pgvector) via Docker
+make services-up      # local Postgres (pgvector) and Neo4j via Docker
 make migrate seed     # schema + deterministic demo data
 make api / make web   # dev servers on :8000 / :3000
 make check            # lint + types + tests for both apps (CI runs the same)

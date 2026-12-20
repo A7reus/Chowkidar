@@ -21,8 +21,9 @@ determine legal liability, guarantee compliance, or replace qualified counsel.
 ## 2. Human approval
 
 - The pipeline can propose actions, but it cannot approve them.
-- Material decisions require an **approver** or **admin** role and a rationale
-  of at least 12 characters.
+- Material decisions require an **approver** or **admin** role and a written
+  rationale. The web form asks for at least 12 characters; the API rejects a
+  rationale shorter than 5 characters (`ApprovalDecisionRequest`).
 - The decision, actor, timestamp, rationale, and before/after payload are written
   to the append-only audit trail.
 - The UI shows lock indicators and role-gated actions rather than hiding the
@@ -89,9 +90,14 @@ responsible for decisions.
 ## 7. Known limitations
 
 - No legal/compliance advisor reviewed the content.
-- Two live connectors exist (GDELT + US Federal Register); Bangladesh Bank,
-  EUR-Lex, and UFLPA remain synthetic fixture streams. GDELT is rate-limited and
-  may fall back to fixtures with a visible label.
+- Six monitored streams plus uploaded documents. GDELT and the US Federal
+  Register have live API connectors; an RSS/Atom connector reads seven
+  government feeds; a web scraper reads the Bangladesh Bank, EUR-Lex and
+  DHS/UFLPA pages and, when a page cannot be read or parsed, returns built-in
+  sample bulletins labelled `fixture_fallback`, never `live` (EUR-Lex currently
+  falls back on the hosted pilot). The seeded demo signals are synthetic fixture
+  excerpts. GDELT is rate-limited and may fall back to fixtures with a visible
+  label.
 - The golden set is small and synthetic; mock-mode 1.0 is not a generalization
   claim.
 - No multi-tenant RLS, MFA, external audit anchoring, or HttpOnly cookie sessions

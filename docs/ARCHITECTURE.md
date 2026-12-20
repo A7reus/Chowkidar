@@ -182,7 +182,7 @@ The hosted pilot embeds with `gemini-embedding-001` at 1024 dimensions; BGE-M3 i
 
 - Four roles: **admin**, **analyst**, **approver**, **viewer**.
 - Analysts/admins can run the pipeline, create risks/actions, sync sources, and generate reports.
-- Approvers/admins can record an approval or rejection with a mandatory rationale (≥ 12 characters).
+- Approvers/admins can record an approval or rejection with a mandatory rationale (the web form asks for at least 12 characters; the API's `ApprovalDecisionRequest` enforces 5–3000).
 - Viewers have read access and see lock indicators.
 - Approval decisions are single-step for the demo, written to the audit trail with actor, timestamp, and rationale.
 - Navigation remains visible but role-gated actions are disabled with an explanation; admin-only pages show an access-denied panel and a role-switch helper.
