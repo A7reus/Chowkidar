@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useCreateAction } from "@/lib/api/hooks";
+import { useErrorMessage } from "@/lib/api/use-error-message";
 import { useEnumLabel } from "@/lib/labels";
 
 const schema = z.object({
@@ -50,6 +51,7 @@ export function AddActionDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const errorMessage = useErrorMessage();
   const t = useTranslations("risks");
   const common = useTranslations("common");
   const label = useEnumLabel();
@@ -99,7 +101,7 @@ export function AddActionDialog({
       reset();
     } catch (error) {
       toast.error(t("actionCreateFailed"), {
-        description: error instanceof Error ? error.message : undefined,
+        description: errorMessage(error),
       });
     }
   });
@@ -145,13 +147,13 @@ export function AddActionDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label>{t("ownerRole")}</Label>
+              <Label htmlFor="action-owner-role">{t("ownerRole")}</Label>
               <Controller
                 control={control}
                 name="owner_role"
                 render={({ field }) => (
                   <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
+                    <SelectTrigger id="action-owner-role">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -166,13 +168,13 @@ export function AddActionDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label>{common("priority")}</Label>
+              <Label htmlFor="action-priority">{common("priority")}</Label>
               <Controller
                 control={control}
                 name="priority"
                 render={({ field }) => (
                   <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
+                    <SelectTrigger id="action-priority">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

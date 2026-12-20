@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useDecideApproval } from "@/lib/api/hooks";
 import type { Approval } from "@/lib/api/types";
+import { useErrorMessage } from "@/lib/api/use-error-message";
 import { cn } from "@/lib/utils";
 
 const schema = z.object({
@@ -45,6 +46,7 @@ export function ApprovalDecisionDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const errorMessage = useErrorMessage();
   const t = useTranslations("approvals");
   const common = useTranslations("common");
   const decide = useDecideApproval();
@@ -79,7 +81,7 @@ export function ApprovalDecisionDialog({
       reset();
     } catch (error) {
       toast.error(t("decisionFailed"), {
-        description: error instanceof Error ? error.message : undefined,
+        description: errorMessage(error),
       });
     }
   });

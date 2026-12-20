@@ -9,6 +9,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -20,6 +21,7 @@ import { EmptyState, ErrorState, PageSkeleton } from "@/components/common/states
 import { Button } from "@/components/ui/button";
 import { downloadReportFile, useGenerateReport, useReports } from "@/lib/api/hooks";
 import type { Report, ReportFormat } from "@/lib/api/types";
+import { useErrorMessage } from "@/lib/api/use-error-message";
 import { usePermissions } from "@/lib/auth/store";
 import { formatDate, formatRelative } from "@/lib/utils";
 
@@ -66,6 +68,7 @@ function reportCounts(report: Report): Record<string, number> {
 }
 
 export default function ReportsPage() {
+  const errorMessage = useErrorMessage();
   const t = useTranslations("reports");
   const common = useTranslations("common");
   const nav = useTranslations("nav");
@@ -89,13 +92,13 @@ export default function ReportsPage() {
           });
         } catch (error) {
           toast.error(t("downloadFailedAfterCreate"), {
-            description: error instanceof Error ? error.message : undefined,
+            description: errorMessage(error),
           });
         }
       },
       onError: (error) =>
         toast.error(t("generateFailed"), {
-          description: error instanceof Error ? error.message : undefined,
+          description: errorMessage(error),
         }),
     });
   };
@@ -106,7 +109,7 @@ export default function ReportsPage() {
       await downloadReportFile(report);
     } catch (error) {
       toast.error(t("downloadFailed"), {
-        description: error instanceof Error ? error.message : undefined,
+        description: errorMessage(error),
       });
     } finally {
       setDownloading(null);
@@ -119,16 +122,17 @@ export default function ReportsPage() {
     <div className="space-y-5">
       <PageHeader eyebrow={`${nav("act")} · ${t("auditPack")}`} title={t("title")} description={t("subtitle")}>
         <Button variant="secondary" asChild>
-          <a href="/audit">
+          <Link href="/audit">
             <ShieldCheck />
             {nav("audit")}
-          </a>
+          </Link>
         </Button>
         {latest ? (
           <Button
             variant="secondary"
             onClick={() => void download(latest)}
             loading={downloading === latest.id}
+            disabled={downloading !== null}
           >
             <Download />
             {t("latest")}
@@ -166,7 +170,9 @@ export default function ReportsPage() {
                 variant={item.format === "pdf" ? "default" : "secondary"}
                 onClick={() => generate(item.format)}
                 loading={loading}
-                disabled={!canGenerateReports}
+                // One report at a time: TanStack only runs the per-call
+                // onSuccess (the download) for the latest mutate().
+                disabled={!canGenerateReports || generateReport.isPending}
               >
                 {item.format === "pdf" ? <FileText /> : <Download />}
                 {loading ? t("generating") : t(item.buttonKey)}
@@ -243,6 +249,7 @@ export default function ReportsPage() {
                       size="sm"
                       onClick={() => void download(report)}
                       loading={downloading === report.id}
+                      disabled={downloading !== null}
                     >
                       <Download />
                       {t("download")}

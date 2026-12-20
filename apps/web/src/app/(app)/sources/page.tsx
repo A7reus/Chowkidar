@@ -17,8 +17,10 @@ import {
   Sparkles,
   WifiOff,
 } from "lucide-react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 
+import { useErrorMessage } from "@/lib/api/use-error-message";
 import { labelKey } from "@/lib/labels";
 import * as React from "react";
 import { toast } from "sonner";
@@ -80,6 +82,7 @@ const syncMode: Record<string, { key: string; className: string }> = {
 };
 
 export default function SourcesPage() {
+  const errorMessage = useErrorMessage();
   const t = useTranslations("sources");
   const common = useTranslations("common");
   const { canAnalyze } = usePermissions();
@@ -120,7 +123,7 @@ export default function SourcesPage() {
         }),
       onError: (error) =>
         toast.error(t("syncFailed"), {
-          description: error instanceof Error ? error.message : undefined,
+          description: errorMessage(error),
         }),
     });
   };
@@ -129,10 +132,10 @@ export default function SourcesPage() {
     <div className="space-y-5">
       <PageHeader eyebrow={`${nav("monitor")} · ${t("eyebrow")}`} title={t("title")} description={t("subtitle")}>
         <Button variant="secondary" asChild>
-          <a href="/signals">
+          <Link href="/signals">
             <Database />
             {t("signalInbox")}
-          </a>
+          </Link>
         </Button>
       </PageHeader>
 
@@ -252,7 +255,16 @@ export default function SourcesPage() {
                   >
                     {t(mode.key)}
                   </span>
-                  <span className={cn("size-1.5 rounded-full", source.status === "healthy" ? "bg-emerald-400 live-dot" : "bg-amber-400")} />
+                  <span
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      source.status === "healthy"
+                        ? "bg-emerald-400 live-dot"
+                        : source.status === "error"
+                          ? "bg-rose-400"
+                          : "bg-amber-400",
+                    )}
+                  />
                   <span className="text-[9px] text-muted">{optional(source.status, titleCase(source.status))}</span>
                 </div>
               </div>
@@ -317,7 +329,9 @@ export default function SourcesPage() {
                     className="ml-auto h-7"
                     onClick={() => sync(source.id, source.name)}
                     loading={isSyncing}
-                    disabled={!canAnalyze}
+                    // One sync at a time: TanStack only runs the per-call
+                    // callbacks (toasts) for the latest mutate().
+                    disabled={!canAnalyze || syncSource.isPending}
                     title={canAnalyze ? t("syncTitle") : common("analystRequired")}
                   >
                     <RefreshCw />

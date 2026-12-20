@@ -1,6 +1,7 @@
 "use client";
 
 import { FileUp } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -18,6 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUploadDocument } from "@/lib/api/hooks";
 import type { DocumentUploadResponse } from "@/lib/api/types";
+import { useErrorMessage } from "@/lib/api/use-error-message";
+import { formatNumber } from "@/lib/utils";
 
 export const DOCUMENT_ACCEPT = ".pdf,.txt,.md,.markdown,.html,.htm";
 export const DOCUMENT_MAX_MB = 10;
@@ -42,6 +45,7 @@ function UploadDocumentBody({
 }: {
   onOpenChange: (open: boolean) => void;
 }) {
+  const errorMessage = useErrorMessage();
   const t = useTranslations("imports");
   const common = useTranslations("common");
   const upload = useUploadDocument();
@@ -71,7 +75,7 @@ function UploadDocumentBody({
       else toast.success(t("uploaded"), { description: response.message });
     } catch (error) {
       toast.error(t("uploadFailed"), {
-        description: error instanceof Error ? error.message : undefined,
+        description: errorMessage(error),
       });
     }
   };
@@ -107,7 +111,7 @@ function UploadDocumentBody({
             <div className="rounded-lg border border-border-soft p-2">
               <dt className="text-muted-2">{t("resultChars")}</dt>
               <dd className="mt-0.5 text-slate-200">
-                {result.chars.toLocaleString()}
+                {formatNumber(result.chars)}
               </dd>
             </div>
           </dl>
@@ -132,9 +136,9 @@ function UploadDocumentBody({
               {t("close")}
             </Button>
             <Button asChild>
-              <a href={`/signals?signal=${result.signal_id}`}>
+              <Link href={`/signals?signal=${result.signal_id}`}>
                 {t("openSignal")}
-              </a>
+              </Link>
             </Button>
           </DialogFooter>
         </div>

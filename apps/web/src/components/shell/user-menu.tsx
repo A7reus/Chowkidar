@@ -16,7 +16,7 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { RoleBadge } from "@/components/common/badges";
-import { ToggleLanguageItem } from "@/components/shell/language-toggle";
+import { LanguageMenuItem } from "@/components/shell/language-toggle";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { apiFetch } from "@/lib/api/client";
 import type { Role } from "@/lib/api/types";
+import { useErrorMessage } from "@/lib/api/use-error-message";
 import { useAuthStore, usePermissions } from "@/lib/auth/store";
 import { useEnumLabel } from "@/lib/labels";
 import { initials } from "@/lib/utils";
@@ -39,6 +40,7 @@ const roleIcons = {
 } as const;
 
 export function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "topbar" }) {
+  const errorMessage = useErrorMessage();
   const t = useTranslations("common");
   const label = useEnumLabel();
   const router = useRouter();
@@ -56,7 +58,7 @@ export function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "topba
       toast.success(t("roleSwitched", { role: label("role", nextRole) }));
       window.setTimeout(() => window.location.reload(), 350);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("switchRoleFailed"));
+      toast.error(errorMessage(error, t("switchRoleFailed")));
       setSwitching(null);
     }
   };
@@ -142,9 +144,7 @@ export function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "topba
             <DropdownMenuSeparator />
           </>
         ) : null}
-        <DropdownMenuItem onSelect={(event) => event.preventDefault()} className="p-0">
-          <ToggleLanguageItem />
-        </DropdownMenuItem>
+        <LanguageMenuItem />
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={signOut} className="text-rose-300 focus:text-rose-200">
           <LogOut className="size-4 text-rose-300" />
