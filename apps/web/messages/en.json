@@ -24,11 +24,8 @@
     "search": "Search",
     "all": "All",
     "cancel": "Cancel",
-    "save": "Save",
     "close": "Close",
-    "view": "View",
     "open": "Open",
-    "back": "Back",
     "download": "Download",
     "run": "Run",
     "status": "Status",
@@ -41,23 +38,16 @@
     "evidence": "Evidence",
     "verified": "Verified",
     "needsReview": "Needs review",
-    "insufficientEvidence": "Insufficient evidence",
-    "noResults": "No results",
-    "demoData": "Demo data",
-    "readOnly": "Read-only",
     "switchRole": "Switch demo role",
     "signOut": "Sign out",
-    "language": "Language",
     "english": "English",
     "bengali": "বাংলা",
     "notLegalAdvice": "Compliance risk intelligence, not legal advice.",
-    "confidence": "Confidence",
     "score": "Score",
     "signals": "signals",
     "risks": "risks",
     "pending": "pending",
     "generated": "Generated",
-    "learnMore": "Learn more",
     "insufficient": "Insufficient",
     "global": "Global",
     "companyLevel": "Company-level",
@@ -109,7 +99,8 @@
         "new": "New",
         "processed": "Processed",
         "notApplicable": "Not applicable",
-        "active": "Active"
+        "active": "Active",
+        "queued": "Queued"
       },
       "role": {
         "admin": "Admin",
@@ -128,7 +119,8 @@
         "policy": "Policy",
         "contractual": "Contractual",
         "traceability": "Traceability",
-        "marketProhibition": "Market prohibition"
+        "marketProhibition": "Market prohibition",
+        "document": "Document"
       },
       "likelihood": {
         "rare": "Rare",
@@ -154,7 +146,10 @@
         "buyer": "Buyer",
         "policy": "Policy",
         "signal": "Signal",
-        "obligation": "Obligation"
+        "obligation": "Obligation",
+        "remediationAction": "Remediation action",
+        "pipeline": "Pipeline",
+        "webhook": "Webhook"
       },
       "evidenceRole": {
         "supports": "Supports",
@@ -181,7 +176,14 @@
         "sourceSync": "Source sync",
         "reportGenerated": "Report generated",
         "signalEnriched": "Signal enriched",
-        "signalEnrichFailed": "Signal enrichment failed"
+        "signalEnrichFailed": "Signal enrichment failed",
+        "documentUpload": "Document uploaded",
+        "documentUploadDuplicate": "Duplicate upload skipped",
+        "supplierImport": "Suppliers imported",
+        "supplierImportDryRun": "Supplier import checked (dry run)",
+        "webhookDelivered": "Webhook delivered",
+        "webhookFailed": "Webhook failed",
+        "webhookRefused": "Webhook refused"
       }
     },
     "roleSwitched": "Demo role switched to {role}.",
@@ -199,8 +201,6 @@
     "caseEyebrow": "Demo case file",
     "caseCompany": "Padma Apparel Ltd.",
     "caseMeta": "Gazipur, Bangladesh · Ready-made garments",
-    "caseBuyers": "EU and US buyers",
-    "caseStreams": "EU CSDDD · Bangladesh Bank · UFLPA · GDELT",
     "enter": "Enter the demo",
     "chooseRole": "Choose a role to explore the workflow",
     "admin": "Admin",
@@ -243,10 +243,10 @@
     "agentFlow": "Agent flow",
     "seededAccounts": "Seeded demo accounts · no password required",
     "roleAccess": "Role-based access · human approval workflow",
-    "noSignInMethod": "This deployment has no active sign-in method. Set AUTH_MODE=supabase and configure the Supabase credentials on the API."
+    "noSignInMethod": "This deployment has no active sign-in method. Set AUTH_MODE=supabase and configure the Supabase credentials on the API.",
+    "seededBaseline": "Figures from the seeded synthetic baseline, not live data. The workspace register may differ."
   },
   "dashboard": {
-    "greeting": "Good morning",
     "subtitle": "Here is what needs attention across your export supply chain.",
     "openRisks": "Open risks",
     "critical": "Critical",
@@ -304,7 +304,12 @@
     "hintApprovals": "Human decision required",
     "hintEvidence": "Evidence-linked risk records",
     "legendOpen": "Open",
-    "legendHighCritical": "High + critical"
+    "legendHighCritical": "High + critical",
+    "greetingMorning": "Good morning, {name}.",
+    "greetingAfternoon": "Good afternoon, {name}.",
+    "greetingEvening": "Good evening, {name}.",
+    "traceId": "Trace {id}",
+    "footerNote": "Evidence remains reviewable at the source, and every material action is written to the audit trail."
   },
   "risks": {
     "title": "Risk register",
@@ -336,7 +341,6 @@
     "noActions": "No remediation actions yet.",
     "statusUpdated": "Risk status updated",
     "actionCreated": "Remediation action created",
-    "approvalRequested": "Approval request sent",
     "status": "Risk status",
     "addActionTitle": "Add a remediation action",
     "addActionSub": "Draft a concrete owner and due date. It will be recorded in the audit trail.",
@@ -430,12 +434,10 @@
     "approved": "Approved",
     "rejected": "Rejected",
     "all": "All",
-    "queue": "Decision queue",
     "empty": "No approvals in this view.",
     "requestedBy": "Requested by",
     "assignedTo": "Assigned to",
     "requested": "Requested",
-    "decision": "Decision",
     "rationale": "Rationale",
     "approve": "Approve",
     "reject": "Reject",
@@ -451,7 +453,6 @@
     "switchApprover": "Switch to Approver",
     "openRisk": "Open risk",
     "action": "Proposed action",
-    "noRationale": "No rationale recorded.",
     "decisionValue": "decision: {decision}",
     "decidedAt": "Decided {time}",
     "validationMin": "Write at least 12 characters so the decision is reviewable.",
@@ -487,8 +488,6 @@
     "metadata": "Metadata",
     "openSource": "Open source",
     "detailTitle": "Signal detail",
-    "count": "signals",
-    "eligible": "Eligible for extraction",
     "enrich": "Enrich via Fetch MCP",
     "enriching": "Fetching via MCP…",
     "enrichSuccess": "Source page fetched via the Fetch MCP server.",
@@ -522,10 +521,8 @@
     "title": "Sources",
     "subtitle": "Independent streams monitored for regulatory and supplier risk.",
     "sync": "Sync now",
-    "syncing": "Syncing…",
     "lastSync": "Last sync",
     "never": "Never",
-    "cadence": "Cadence",
     "type": "Type",
     "signals": "Signals",
     "healthy": "Healthy",
@@ -534,7 +531,6 @@
     "primary": "Primary",
     "supporting": "Supporting",
     "news": "News",
-    "syncComplete": "Source synced",
     "ingestion": "Manual and scheduled runs share the same connector path. Fixture, live, and fallback modes are labelled; a failed live run is never reported as healthy.",
     "eyebrow": "Ingestion",
     "signalInbox": "Signal inbox",
@@ -584,7 +580,6 @@
   "reports": {
     "title": "Reports",
     "subtitle": "Board-ready audit packs with citations, methodology, and limitations.",
-    "generate": "Generate report",
     "generating": "Generating…",
     "pdf": "PDF audit pack",
     "pdfDesc": "A formatted, board-ready risk report with evidence and remediation.",
@@ -597,11 +592,6 @@
     "empty": "No reports yet. Generate one from the current risk register.",
     "generated": "Report generated",
     "download": "Download",
-    "format": "Format",
-    "generatedAt": "Generated",
-    "riskCount": "Risks",
-    "criticalCount": "Critical",
-    "pendingCount": "Pending approvals",
     "disclaimer": "Reports include a methodology section and an explicit not-legal-advice disclaimer.",
     "generatePdf": "Generate PDF",
     "generateJson": "Generate JSON",
@@ -666,12 +656,17 @@
     "auditEvents": "Audit events",
     "newestFirst": "Newest first",
     "adminOnlyNote": "Admin-only view. Every material mutation appends an event.",
-    "expandHint": "Expand a row to inspect its payload and hash linkage."
+    "expandHint": "Expand a row to inspect its payload and hash linkage.",
+    "collapseEvent": "Hide event details",
+    "expandEvent": "Show event details",
+    "verifyUnavailable": "Could not check the chain",
+    "verifyUnavailableBody": "The verification request did not complete (rate limit, server error or network). This says nothing about the chain itself; try Verify chain again.",
+    "filterAction": "Filter by action",
+    "filterEntity": "Filter by entity"
   },
   "graph": {
     "title": "Supply-chain graph",
     "subtitle": "Company, suppliers, risks, obligations, and internal policies in one view.",
-    "legend": "Legend",
     "company": "Company",
     "supplier": "Supplier",
     "risk": "Risk",
@@ -703,7 +698,6 @@
     "subtitle": "A golden set for extraction, citation, verification, and language safety.",
     "run": "Run evaluations",
     "running": "Running…",
-    "passed": "cases passed",
     "extraction": "Extraction accuracy",
     "citation": "Citation coverage",
     "verifier": "Verifier pass rate",
@@ -720,7 +714,7 @@
     "gateVerifier": "Verifier must accept or flag for review",
     "gateLanguage": "No prohibited legal-advice language",
     "stack": "Model stack",
-    "stackBody": "Configured stack: Gemini Flash for extraction, Groq GPT-OSS for classification, and Gemini Pro for verification, with automatic fallback. Hosted live inference is verified, with deterministic fallback available.",
+    "stackBody": "Each role calls the provider chain configured for this deployment, with automatic fallback between providers and a deterministic mode. See Settings for the active LLM and local-runtime modes.",
     "lastRun": "Last run",
     "switchAnalyst": "Switch to Analyst",
     "restricted": "Evaluations require analyst or admin access.",
@@ -774,17 +768,20 @@
     "languageSafetyBody": "Generated copy cannot contain prohibited legal-advice phrasing.",
     "reviewablePriority": "Reviewable priority",
     "reviewablePriorityBody": "A weighted formula, not model vibes, decides the order of work.",
-    "footer": "Evaluations are a governance artifact, not a compliance certification. Human review remains mandatory."
+    "footer": "Evaluations are a governance artifact, not a compliance certification. Human review remains mandatory.",
+    "modelConfigured": "Configured provider chain",
+    "modelMock": "Mock mode (no model call)",
+    "embeddingsLocal": "local embedding model",
+    "embeddingsApi": "embedding API",
+    "embeddingsMock": "mock embeddings",
+    "retrievalValue": "pgvector + full-text · {embeddings}"
   },
   "search": {
     "title": "Evidence search",
     "subtitle": "Hybrid retrieval across cited source chunks. Find the exact language behind a risk.",
     "placeholder": "Search regulations, circulars, signals…",
     "hint": "Try “export proceeds”, “forced labour”, “CSDDD”, or “port strike”.",
-    "results": "results",
-    "mode": "Retrieval mode",
     "citation": "Citation",
-    "section": "Section",
     "relevance": "Relevance",
     "empty": "No evidence matched that query.",
     "start": "Start with a question",
@@ -834,7 +831,7 @@
     "stepFuse": "Fuse & rerank",
     "stepFuseBody": "Both rankings are fused, then reranked for relevance.",
     "stepTraverse": "Traverse",
-    "stepTraverseBody": "Graph RAG resolves named suppliers, buyers and obligations, then walks up to 3 hops of the supply-chain graph.",
+    "stepTraverseBody": "Graph RAG resolves named suppliers, buyers and obligations, then walks up to 2 hops of the supply-chain graph.",
     "stepCite": "Cite",
     "stepCiteBody": "Only source text is returned. No answer is synthesized.",
     "suggested": "Suggested queries",
@@ -853,12 +850,9 @@
     "pageNotFoundBody": "The link may be old, or the page may have moved.",
     "viewErrorTitle": "Could not load this view",
     "retry": "Retry",
-    "backToDashboard": "Back to the dashboard"
-  },
-  "notifications": {
-    "approvalNeeded": "approval needs your decision",
-    "pipelineComplete": "Pipeline complete",
-    "pipelineFailed": "Pipeline failed"
+    "backToDashboard": "Back to the dashboard",
+    "rateLimited": "Too many requests right now. Wait a moment and try again.",
+    "timeout": "This is taking longer than expected. Check again in a moment."
   },
   "settings": {
     "eyebrow": "Governance · Workspace",
@@ -898,7 +892,11 @@
     "webhooksSending": "Sending…",
     "webhooksTestError": "The test webhook could not be sent.",
     "webhooksDelivered": "Delivered (HTTP {status})",
-    "webhooksNotDelivered": "Not delivered: {reason}"
+    "webhooksNotDelivered": "Not delivered: {reason}",
+    "apiHealthy": "API healthy",
+    "apiStatusUnknown": "API status unknown",
+    "databaseUnknown": "database unknown",
+    "unknown": "unknown"
   },
   "imports": {
     "sectionTitle": "Bulk import",
@@ -1367,6 +1365,13 @@
     "footerTagline": "Chowkidar · Compliance risk intelligence for export supply chains.",
     "footerDemo": "Demo workspace · fictional data · not legal advice",
     "footerPilot": "Pilot workspace · synthetic pilot data · not legal advice",
-    "preparing": "Preparing your risk workspace"
+    "preparing": "Preparing your risk workspace",
+    "modeDemo": "Demo",
+    "modePilot": "Pilot",
+    "buyerMarkets": "{markets} buyers",
+    "workspace": "Workspace",
+    "apiOnline": "API online",
+    "apiChecking": "Checking",
+    "apiOffline": "API offline"
   }
 }

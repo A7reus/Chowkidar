@@ -26,7 +26,7 @@ import { SectionHeading } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
 import type { LiveRunState, NodeStatus, PipelineNode } from "@/lib/api/pipeline-stream";
 import type { AgentRun, DashboardSummary } from "@/lib/api/types";
-import { cn, formatRelative, shortHash } from "@/lib/utils";
+import { cn, formatPercent, formatRelative, shortHash } from "@/lib/utils";
 
 type PipelinePanelProps = {
   summary: DashboardSummary;
@@ -116,7 +116,7 @@ export function PipelinePanel({
       case "verify":
         return verification != null
           ? { value: verification, unit: lt("unitVerified") }
-          : { value: `${summary.verified_evidence_rate}%`, unit: lt("unitEvidenceRate") };
+          : { value: formatPercent(summary.verified_evidence_rate, 0), unit: lt("unitEvidenceRate") };
       case "repair":
         return { value: hasRun ? (repairs ?? 0) : "—", unit: lt("unitRepairs") };
     }

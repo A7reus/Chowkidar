@@ -13,9 +13,21 @@ export function cn(...inputs: ClassValue[]) {
  * Dates are rendered client-side from fetched data; on the server this falls
  * back to English. Pass `locale` explicitly to override.
  */
+function activeLanguage(locale?: string) {
+  return locale ?? (typeof document === "undefined" ? "en" : document.documentElement.lang);
+}
+
 function dateLocale(locale?: string): Locale | undefined {
-  const lang = locale ?? (typeof document === "undefined" ? "en" : document.documentElement.lang);
-  return lang === "bn" ? bn : undefined;
+  return activeLanguage(locale) === "bn" ? bn : undefined;
+}
+
+/**
+ * The Intl locale for numbers, following the active UI language like dates do.
+ * Bengali keeps Latin digits (as the date-fns bn locale does for dates) with
+ * Bangladeshi digit grouping.
+ */
+function numberLocale(locale?: string) {
+  return activeLanguage(locale) === "bn" ? "bn-BD-u-nu-latn" : "en-US";
 }
 
 export function formatDate(
@@ -32,8 +44,8 @@ export function formatDate(
   }
 }
 
-export function formatDateTime(value: string | Date | null | undefined) {
-  return formatDate(value, "dd MMM yyyy, HH:mm");
+export function formatDateTime(value: string | Date | null | undefined, locale?: string) {
+  return formatDate(value, "dd MMM yyyy, HH:mm", locale);
 }
 
 export function formatRelative(value: string | Date | null | undefined, locale?: string) {
@@ -64,18 +76,19 @@ export function initials(name: string | null | undefined) {
     .join("");
 }
 
-export function truncate(value: string, length = 80) {
-  return value.length > length ? `${value.slice(0, length - 1)}…` : value;
+export function formatNumber(value: number | null | undefined, locale?: string) {
+  if (value == null) return "—";
+  return new Intl.NumberFormat(numberLocale(locale)).format(value);
 }
 
-export function formatNumber(value: number | null | undefined) {
+/** Formats a value that is already a percentage (62.5 → "62.5%"). */
+export function formatPercent(value: number | null | undefined, digits = 1, locale?: string) {
   if (value == null) return "—";
-  return new Intl.NumberFormat("en-US").format(value);
-}
-
-export function formatPercent(value: number | null | undefined, digits = 1) {
-  if (value == null) return "—";
-  return `${value.toFixed(digits)}%`;
+  const number = new Intl.NumberFormat(numberLocale(locale), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
+  return `${number}%`;
 }
 
 export function shortHash(value: string | null | undefined, length = 10) {
@@ -91,16 +104,7 @@ export function downloadBlob(blob: Blob, filename: string) {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(url);
-}
-
-export function humanizeAction(action: string) {
-  return action
-    .replaceAll(".", " · ")
-    .replaceAll("_", " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-export function pluralize(count: number, singular: string, plural = `${singular}s`) {
-  return `${count} ${count === 1 ? singular : plural}`;
+  // Revoking synchronously can cancel the download in some browsers; give the
+  // navigation a moment to start first.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }

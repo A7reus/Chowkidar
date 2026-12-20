@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
+const greeting = /Good (morning|afternoon|evening), Rafiq\./;
+
 const demoRoutes = [
-  ["/dashboard", "Good morning, Rafiq."],
+  ["/dashboard", greeting],
   ["/risks", "Risk register"],
   ["/approvals", "Approvals"],
   ["/signals", "Signals"],
@@ -17,7 +19,7 @@ async function loginAsAnalyst(page: Page) {
   await page.goto("/login");
   await page.getByRole("button", { name: /Rafiq Hasan/ }).click();
   await expect(page).toHaveURL(/\/dashboard/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Good morning, Rafiq.");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(greeting);
 }
 
 test("analyst can navigate the full risk-intelligence workspace", async ({ page }) => {

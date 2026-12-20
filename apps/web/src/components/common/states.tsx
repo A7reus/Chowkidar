@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useErrorMessage } from "@/lib/api/use-error-message";
 import { cn } from "@/lib/utils";
 
 export function EmptyState({
@@ -45,9 +46,9 @@ export function ErrorState({
   onRetry?: () => void;
   className?: string;
 }) {
+  const errorMessage = useErrorMessage();
   const t = useTranslations("errors");
-  const message =
-    error instanceof Error ? error.message : typeof error === "string" ? error : t("generic");
+  const message = errorMessage(error);
   return (
     <div
       className={cn(
