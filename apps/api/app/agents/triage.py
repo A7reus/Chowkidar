@@ -138,9 +138,16 @@ def _contains(text: str, term: str) -> bool:
     return re.search(rf"\b{re.escape(term)}", text) is not None
 
 
+# Older GDELT signals carry the connector's search query in their text; it says
+# nothing about the article and would otherwise score as relevance.
+_GDELT_PROVENANCE = re.compile(r"Retrieved from GDELT DOC 2\.0 for the query:.*\Z", re.S)
+
+
 def triage_rules(signal: dict[str, Any], profile: CompanyProfile) -> TriageResult:
     """Score a signal against the company profile with transparent, weighted terms."""
-    text = " ".join(str(signal.get(key) or "") for key in ("title", "summary", "raw_text")).lower()
+    text = _GDELT_PROVENANCE.sub(
+        "", " ".join(str(signal.get(key) or "") for key in ("title", "summary", "raw_text"))
+    ).lower()
     title = str(signal.get("title") or "").lower()
     score = 0.0
     reasons: list[str] = []

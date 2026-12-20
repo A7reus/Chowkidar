@@ -118,3 +118,18 @@ def test_fallback_title_is_truncated() -> None:
     risk = map_mock(signal, {"title": "t", "description": "d", "citation_quote": "Some text"})
     assert len(risk.title) <= len("Review applicability: ") + 110
     assert risk.title.endswith("…")
+
+
+def test_gdelt_query_text_does_not_count_as_relevance() -> None:
+    signal = _signal(
+        "Taylor Swift announces new tour dates",
+        "example.com · United States · English",
+        raw_text=(
+            "Taylor Swift announces new tour dates. Reported by example.com (United States). "
+            'Retrieved from GDELT DOC 2.0 for the query: "forced labour" OR "supply chain".'
+        ),
+        signal_type="news",
+    )
+    result = triage_rules(signal, PROFILE)
+    assert not result.relevant
+    assert not any("forced labour" in reason for reason in result.reasons)

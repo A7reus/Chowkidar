@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
+from datetime import datetime
 from typing import Any
 from urllib.parse import urljoin
 
@@ -143,6 +144,17 @@ def _extract_date_candidate(text: str) -> str:
     return ""
 
 
+def _parses_as_date(value: str) -> bool:
+    text = str(value or "").strip()
+    for fmt in DATE_FORMATS:
+        try:
+            datetime.strptime(text, fmt)
+        except ValueError:
+            continue
+        return True
+    return False
+
+
 def parse_regulatory_html(
     html_content: str,
     *,
@@ -225,6 +237,9 @@ def parse_regulatory_html(
                 continue
 
             published_date_str = _extract_date_candidate(raw_date) or raw_date
+            date_parsed = _parses_as_date(published_date_str)
+            # Without a parsed date the signal is timestamped at retrieval, but
+            # the evidence text must not claim that as a publication date.
             published_at = parse_datetime(published_date_str, DATE_FORMATS)
 
             ref_tag = circular_no or title
@@ -236,9 +251,14 @@ def parse_regulatory_html(
             jurisdiction = _detect_jurisdiction(f"{title} {base_url}", default=default_jurisdiction)
             sev = _classify_severity(f"{title} {circular_no}")
 
+            published_line = (
+                f"Published on {published_at.strftime('%Y-%m-%d')} by regulatory authority. "
+                if date_parsed
+                else ""
+            )
             raw_text = (
                 f"{circular_no + ': ' if circular_no else ''}{title}. "
-                f"Published on {published_at.strftime('%Y-%m-%d')} by regulatory authority. "
+                f"{published_line}"
                 f"Source notice link: {full_url}."
             ).strip()
 
@@ -261,6 +281,7 @@ def parse_regulatory_html(
                         "circular_no": circular_no,
                         "retrieved_at": retrieved_at,
                         "source_url": base_url,
+                        "published_date_parsed": date_parsed,
                     },
                 )
             )
