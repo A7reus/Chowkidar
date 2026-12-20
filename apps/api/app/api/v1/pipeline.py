@@ -65,6 +65,11 @@ async def run(
             source_ids=payload.source_ids,
             mode=payload.mode,
         )
+    except PipelineAlreadyRunning as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"message": "A pipeline run is already in progress.", "run_id": exc.run_id},
+        ) from exc
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
