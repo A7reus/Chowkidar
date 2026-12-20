@@ -113,10 +113,12 @@ class GDELTConnector:
                 article.get("seendate"),
                 ("%Y%m%dT%H%M%SZ", "%Y%m%dT%H%M%S"),
             )
+            # The search query stays in metadata only: in the text, its terms
+            # ("forced labour", "supply chain") would make every article look
+            # relevant to triage.
             raw_text = (
                 f"{title}. Reported by {domain or 'an unknown outlet'}"
-                f"{f' ({country})' if country else ''}. "
-                f"Retrieved from GDELT DOC 2.0 for the query: {query}."
+                f"{f' ({country})' if country else ''}."
             )
             summary = " · ".join(
                 item for item in (domain, country, language) if item

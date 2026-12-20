@@ -108,29 +108,36 @@ def extract_mock(signal: dict[str, Any]) -> ExtractedObligation | None:
 def map_mock(signal: dict[str, Any], obligation: dict[str, Any]) -> MappedRisk:
     text = f"{signal['title']} {signal.get('summary', '')} {obligation['title']}".lower()
     supplier_id = signal.get("supplier_id")
+    # The keyword branches below run on any signal, including live ones, so the
+    # rationale must stay generic: no places, counts or delays the signal did
+    # not state.
     if _has_word(text, "flood", "freight"):
-        title = "Flooding may delay inland freight and export shipments"
+        title = (
+            "Flooding may delay inland freight and export shipments"
+            if _has_word(text, "flood")
+            else "Freight disruption may delay export shipments"
+        )
         category = "operational"
         severity, likelihood, exposure = "medium", "likely", "moderate"
         rationale = (
-            "The signal reports flooding on the Dhaka–Chattogram corridor. The exposure is "
-            "time-bound but affects two export shipments. Review the revised ETAs, preserve "
-            "carrier notices, and notify buyers of the potential 24–48 hour delay."
+            "The signal reports flooding or a freight disruption that may affect inland "
+            "transport. Confirm which export shipments are affected, review revised ETAs, "
+            "preserve carrier notices, and notify buyers of any expected delay."
         )
     elif _has_word(text, "port", "strike"):
         title = "Port disruption may delay export shipments"
         category = "operational"
         severity, likelihood, exposure = "medium", "likely", "moderate"
         rationale = (
-            "The signal reports a port strike. The main risk is a missed delivery window and "
-            "demurrage. Confirm the affected shipments and evaluate rerouting before the strike window."
+            "The signal reports a port disruption or strike. The main risk is a missed delivery "
+            "window and demurrage. Confirm the affected shipments and evaluate rerouting."
         )
     elif _has_word(text, "fire"):
         title = "Factory incident requires safety verification before production resumes"
         category = "operational"
         severity, likelihood, exposure = "high", "possible", "significant"
         rationale = (
-            "The signal reports a factory fire and unverified safety conditions. Production should "
+            "The signal reports a fire or safety incident. Production at an affected site should "
             "not resume until the incident report, electrical inspection, and fire-safety re-inspection "
             "are reviewed by the accountable owner."
         )
@@ -149,7 +156,8 @@ def map_mock(signal: dict[str, Any], obligation: dict[str, Any]) -> MappedRisk:
         severity, likelihood, exposure = "high", "possible", "significant"
         rationale = (
             "The signal reinforces the obligation to repatriate proceeds within the prescribed period "
-            "and report delays. The existing manual reconciliation does not provide an exception alert."
+            "and report delays. Check whether the current reconciliation raises an alert when "
+            "proceeds are late."
         )
     elif "csddd" in text or "due diligence" in text:
         title = "EU CSDDD supervisory activity may increase buyer evidence requests"
@@ -204,7 +212,7 @@ def remediation_mock(signal: dict[str, Any], risk: dict[str, Any]) -> list[Draft
                 False,
             ),
             (
-                "Notify buyers of the potential 24–48 hour delay",
+                "Notify buyers of any expected delay",
                 "Send a short buyer update with the revised delivery window and the contingency plan.",
                 "analyst",
                 1,

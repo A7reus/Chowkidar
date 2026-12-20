@@ -327,6 +327,20 @@ def route_after_verify(state: PipelineState, max_attempts: int) -> str:
     return "repair" if unresolved else "persist"
 
 
+_STOPWORDS = frozenset(
+    ["that", "this", "with", "from", "have", "will", "been", "were", "their", "there", "which", "about", "into", "than", "then", "they", "them", "also", "such", "these", "those", "shall", "should", "would", "could", "must", "may", "more", "most", "other", "some", "only", "over", "under", "after", "before", "when", "where", "while", "what", "your"]
+)
+
+
+def _content_terms(text: str) -> set[str]:
+    """Lower-case words of four or more letters, minus common function words."""
+    return {
+        word
+        for word in re.findall(r"[a-z]{4,}", text.lower())
+        if word not in _STOPWORDS
+    }
+
+
 def repair_evidence(
     risk: dict[str, Any],
     signal: dict[str, Any],
@@ -335,8 +349,10 @@ def repair_evidence(
     """Re-retrieve a verbatim quote and a valid citation for one risk.
 
     This is deliberately deterministic: repair only changes evidence, never the
-    risk severity or the source text. If a verbatim quote cannot be found, the
-    risk remains unresolved and is persisted as ``needs_review``.
+    risk severity or the source text. Among verbatim sentences it picks the one
+    sharing the most content words with the risk; a sentence that shares none is
+    not attached, so the risk stays unresolved and is persisted as
+    ``needs_review`` rather than citing an unrelated sentence.
     """
     source_text = str(signal.get("raw_text") or "")
     normalized_source = _normalize(source_text)
@@ -372,12 +388,23 @@ def repair_evidence(
             if sentence.strip()
         )
         candidates.append(str(signal.get("title") or ""))
-        valid_quote = next(
-            (candidate for candidate in candidates if is_verbatim(candidate) and len(candidate) >= 20),
-            "",
+        risk_terms = _content_terms(
+            " ".join(
+                [
+                    str(risk.get("title") or ""),
+                    str(risk.get("description") or ""),
+                    str(risk.get("obligation_title") or ""),
+                    *(str(item.get("quote") or "") for item in evidence),
+                ]
+            )
         )
-        if not valid_quote and source_text:
-            valid_quote = source_text[:400].strip()
+        best_overlap = 0
+        for candidate in candidates:
+            if len(candidate) < 20 or not is_verbatim(candidate):
+                continue
+            overlap = len(risk_terms & _content_terms(candidate))
+            if overlap > best_overlap:
+                valid_quote, best_overlap = candidate, overlap
         if valid_quote:
             notes.append("Re-retrieved evidence and replaced a non-verbatim quote.")
         else:
@@ -416,7 +443,7 @@ def repair_evidence(
         "supports": "supports",
     }
     if not evidence:
-        notes.append("Attached the first verbatim source quote as evidence.")
+        notes.append("Attached the most relevant verbatim source quote as evidence.")
     return [repaired], notes
 
 

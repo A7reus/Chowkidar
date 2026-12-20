@@ -240,3 +240,21 @@ async def test_sync_reports_a_real_scrape_as_live(monkeypatch: pytest.MonkeyPatc
     result, source = await _sync_with(monkeypatch, "hybrid", "dom")
     assert result.mode == "live"
     assert source.status == "healthy"
+
+
+def test_unparsed_date_is_not_stated_as_a_publication_date() -> None:
+    from app.connectors.web_scraper import parse_regulatory_html
+
+    html_text = """
+    <table><tr><th>No.</th><th>Title</th><th>Date</th></tr>
+    <tr><td>FE-12</td><td>Export proceeds reporting update</td><td>sometime soon</td></tr>
+    <tr><td>FE-13</td><td>Export proceeds repatriation notice</td><td>2026-11-02</td></tr>
+    </table>
+    """
+    signals = parse_regulatory_html(
+        html_text, base_url="https://example.gov/circulars", default_jurisdiction="BD"
+    )
+    by_no = {signal.metadata["circular_no"]: signal for signal in signals}
+    assert "Published on" not in by_no["FE-12"].raw_text
+    assert by_no["FE-12"].metadata["published_date_parsed"] is False
+    assert "Published on 2026-11-02" in by_no["FE-13"].raw_text

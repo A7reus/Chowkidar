@@ -69,7 +69,8 @@ def test_repair_evidence_replaces_non_verbatim_quote() -> None:
         ],
     }
     evidence, notes = repair_evidence(risk, SIGNAL, [])
-    assert evidence[0]["quote"] == "BIS revises the Export Administration Regulations."
+    # The sentence that shares words with the risk wins, not merely the first one.
+    assert evidence[0]["quote"] == "The rule removes two addresses from the Entity List."
     assert evidence[0]["citation_url"] == SIGNAL["url"]
     assert evidence[0]["confidence"] == 0.7
     assert any("non-verbatim" in note for note in notes)
@@ -98,7 +99,7 @@ def test_repair_evidence_attaches_evidence_when_missing() -> None:
     risk = {"title": "Entity-list exposure", "evidence": []}
     evidence, notes = repair_evidence(risk, SIGNAL, [])
     assert len(evidence) == 1
-    assert evidence[0]["quote"] == "BIS revises the Export Administration Regulations."
+    assert evidence[0]["quote"] == "The rule removes two addresses from the Entity List."
     assert evidence[0]["citation_url"] == SIGNAL["url"]
     assert any("Attached" in note for note in notes)
 
@@ -116,9 +117,21 @@ def test_repair_evidence_uses_retrieved_chunk_text() -> None:
         "The retrieved chunk contains the verbatim rule text. It also contains a second sentence."
     )
     risk = {
-        "title": "Entity-list exposure",
+        "title": "Rule text exposure",
         "evidence": [{"quote": "wrong", "citation_url": "", "confidence": 0.5}],
     }
     evidence, notes = repair_evidence(risk, signal, [chunk])
     assert evidence[0]["quote"] == "The retrieved chunk contains the verbatim rule text."
     assert any("non-verbatim" in note for note in notes)
+
+
+def test_repair_evidence_does_not_attach_an_unrelated_sentence() -> None:
+    risk = {
+        "title": "Flooding may delay inland freight",
+        "evidence": [{"quote": "Flooding closes the corridor.", "citation_url": "", "confidence": 0.5}],
+    }
+    evidence, notes = repair_evidence(risk, SIGNAL, [])
+    # Nothing in the Entity List rule text relates to flooding, so the
+    # non-verbatim quote stays and the risk remains unresolved.
+    assert evidence[0]["quote"] == "Flooding closes the corridor."
+    assert any("No verbatim evidence quote" in note for note in notes)
