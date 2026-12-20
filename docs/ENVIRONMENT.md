@@ -368,7 +368,7 @@ None of these are needed for the demo:
 | `RAG_CONTEXT_TIMEOUT_SECONDS` | Per-call timeout for context generation (default 60) |
 | `RAG_SEMANTIC_CHUNKING`, `RAG_SEMANTIC_BREAKPOINT_PERCENTILE` | Inside each legal section, split where adjacent-sentence embedding distance exceeds this percentile; sections no longer than the chunk size stay whole |
 | `REPORT_STORAGE_DIR` | Report directory, used only by `STORAGE_BACKEND=local` |
-| `LOCAL_STORAGE_DIR`, `UPLOAD_STORAGE_DIR` | Reserved; not read by the current code (uploads are parsed in memory and not written to disk) |
+| `LOCAL_STORAGE_DIR`, `UPLOAD_STORAGE_DIR` | Reserved; not read by the current code (uploads are parsed in memory; the original file is not kept) |
 | `WAREHOUSE_PATH`, `WAREHOUSE_EXPORT_DIR`, `WAREHOUSE_SYNC_TTL_SECONDS`, `WAREHOUSE_MAX_ROWS`, `WAREHOUSE_QUERY_TIMEOUT_SECONDS` | In-process DuckDB analytical warehouse configuration; defaults to in-memory |
 | `CHOWKIDAR_API_URL`, `CHOWKIDAR_DEMO_ROLE`, `CHOWKIDAR_MCP_TOKEN` | REST API base URL, demo role and optional static bearer token used by the three read-only MCP servers (`chowkidar-risk`, `chowkidar-evidence`, `chowkidar-warehouse`), which all call the REST API |
 | `CHOWKIDAR_MCP_HTTP_TOKEN`, `CHOWKIDAR_MCP_HOST` | HTTP/SSE transport for all three read-only MCP servers (`chowkidar-risk`, `chowkidar-evidence`, `chowkidar-warehouse`); the token is required by default; host default `127.0.0.1` |

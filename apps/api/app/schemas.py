@@ -802,7 +802,6 @@ class WarehouseExportOut(BaseModel):
     table: WarehouseDatasetLiteral
     format: WarehouseFormatLiteral
     file_name: str
-    path: str
     row_count: int
     size_bytes: int
     exported_at: datetime

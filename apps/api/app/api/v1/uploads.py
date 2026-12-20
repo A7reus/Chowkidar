@@ -40,8 +40,16 @@ async def read_upload(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             detail="Send the file as multipart/form-data with a 'file' field.",
         )
+    # Require a declared length: the server enforces it as the body size, and
+    # Starlette's multipart parser has no file-size cap of its own, so a chunked
+    # request without one could stream an unbounded file to a temporary file.
     declared = request.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > max_bytes + MULTIPART_OVERHEAD_BYTES:
+    if not declared or not declared.isdigit():
+        raise HTTPException(
+            status_code=status.HTTP_411_LENGTH_REQUIRED,
+            detail="Send the upload with a Content-Length header.",
+        )
+    if int(declared) > max_bytes + MULTIPART_OVERHEAD_BYTES:
         raise HTTPException(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"The file is larger than the {max_bytes} byte limit.",

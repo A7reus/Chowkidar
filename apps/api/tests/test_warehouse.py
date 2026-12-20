@@ -327,6 +327,22 @@ async def test_export_and_download_endpoints(client: httpx.AsyncClient) -> None:
 
     missing = await client.get("/api/v1/warehouse/exports/passwd", headers=ANALYST)
     assert missing.status_code == 404
+    assert "path" not in payload  # no server filesystem path in the response
+
+
+async def test_audit_export_is_admin_only(client: httpx.AsyncClient) -> None:
+    refused = await client.post(
+        "/api/v1/warehouse/export", json={"table": "audit_events"}, headers=ANALYST
+    )
+    assert refused.status_code == 403
+
+    allowed = await client.post(
+        "/api/v1/warehouse/export", json={"table": "audit_events"}, headers=ADMIN
+    )
+    assert allowed.status_code == 200
+    url = allowed.json()["download_url"]
+    assert (await client.get(url, headers=ANALYST)).status_code == 404
+    assert (await client.get(url, headers=ADMIN)).status_code == 200
 
 
 def test_openapi_lists_warehouse_endpoints() -> None:

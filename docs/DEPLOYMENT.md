@@ -116,7 +116,7 @@ variables. The service-role key belongs only on the API. The local `.env` and
    cd apps/api
    export DATABASE_URL='postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require'
    uv run alembic upgrade head
-   EMBEDDING_MODE=api GEMINI_API_KEY=... uv run python -m app.db.seed
+   EMBEDDING_MODE=api GEMINI_API_KEY=... uv run python -m app.db.seed --allow-remote
    unset DATABASE_URL
    ```
 

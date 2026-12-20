@@ -268,3 +268,38 @@ async def test_openapi_lists_internal_and_webhook_routes() -> None:
         "/api/v1/webhooks/status",
     ):
         assert path in paths, path
+
+
+async def test_wrong_key_attempts_are_rate_limited(
+    monkeypatch: pytest.MonkeyPatch, session_value: Any
+) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "internal_api_key", KEY)
+    monkeypatch.setattr(settings, "mutation_rate_limit_per_minute", 2)
+    async with _client() as client:
+        codes = [
+            (
+                await client.post(
+                    "/api/v1/internal/sources/nope/sync", headers={"X-Internal-Key": "guess"}
+                )
+            ).status_code
+            for _ in range(3)
+        ]
+    assert codes == [401, 401, 429]
+
+
+async def test_uploads_source_cannot_be_synced(
+    monkeypatch: pytest.MonkeyPatch, session_value: Any
+) -> None:
+    monkeypatch.setattr(get_settings(), "internal_api_key", KEY)
+    session_value["session"] = _Session(_source("uploads", "upload"))
+
+    async def must_not_sync(*_args: Any) -> None:
+        raise AssertionError("the uploads source must not be synced")
+
+    monkeypatch.setattr(internal, "sync_source", must_not_sync)
+    async with _client() as client:
+        response = await client.post(
+            "/api/v1/internal/sources/uploads/sync", headers={"X-Internal-Key": KEY}
+        )
+    assert response.status_code == 409

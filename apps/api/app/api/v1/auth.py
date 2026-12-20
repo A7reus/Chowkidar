@@ -4,6 +4,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import CurrentUser, SessionDep, bearer_scheme
 from app.core.auth import (
@@ -56,7 +57,7 @@ async def _supabase_token_response(
             detail="Authentication service returned an invalid session",
         )
     try:
-        token_user = decode_supabase_token(access_token)
+        token_user = await run_in_threadpool(decode_supabase_token, access_token)
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

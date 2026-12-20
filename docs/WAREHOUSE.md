@@ -7,8 +7,8 @@ PostgreSQL stays the system of record. `apps/api/app/db/warehouse.py` keeps a co
 | `GET /api/v1/warehouse/summary` | any | DuckDB version, tables, row counts, last sync |
 | `POST /api/v1/warehouse/sync` | analyst, admin | Force a snapshot refresh |
 | `POST /api/v1/warehouse/query` | analyst, admin | `{"view": "risk_distribution" \| "audit_integrity" \| "supplier_exposure"}`; admins may send `{"sql": "SELECT ..."}` |
-| `POST /api/v1/warehouse/export` | analyst, admin | `{"table": "risks" \| "audit_events" \| "signals" \| "suppliers", "format": "parquet" \| "csv"}` |
-| `GET /api/v1/warehouse/exports/{file}` | analyst, admin | Download an export |
+| `POST /api/v1/warehouse/export` | analyst, admin (`audit_events`: admin only) | `{"table": "risks" \| "audit_events" \| "signals" \| "suppliers", "format": "parquet" \| "csv"}` |
+| `GET /api/v1/warehouse/exports/{file}` | analyst, admin (audit exports: admin only) | Download an export |
 | `GET /api/v1/warehouse/insights` | any | Signal-volume anomalies, risk-score statistics, supplier concentration and the severity x likelihood matrix (`?as_of=YYYY-MM-DD`, `?refresh=true`) |
 | `GET /api/v1/warehouse/views/{view}` | analyst, admin | Read-only GET form of a preset view (used by the `chowkidar-warehouse` MCP server) |
 

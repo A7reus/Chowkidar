@@ -52,11 +52,22 @@ def test_invalid_storage_backend_is_rejected() -> None:
 def test_production_defaults_to_durable_database_storage() -> None:
     settings = _settings(
         app_env="production",
-        auth_mode="dev",
-        demo_mode=True,
-        dev_jwt_secret="test-secret",
+        auth_mode="supabase",
+        supabase_url="https://example.supabase.co",
+        supabase_anon_key="anon-key",
     )
     assert settings.storage_backend == "database"
+
+
+@pytest.mark.parametrize("demo_mode", [True, False])
+def test_production_refuses_the_dev_auth_adapter(demo_mode: bool) -> None:
+    with pytest.raises(ValidationError, match="AUTH_MODE=supabase is required"):
+        _settings(
+            app_env="production",
+            auth_mode="dev",
+            demo_mode=demo_mode,
+            dev_jwt_secret="test-secret",
+        )
 
 
 def test_development_defaults_to_local_storage() -> None:

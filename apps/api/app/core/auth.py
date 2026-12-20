@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from functools import lru_cache
 from typing import Any
 
 import jwt
@@ -92,6 +93,16 @@ def decode_dev_token(token: str) -> UserContext:
     )
 
 
+@lru_cache(maxsize=4)
+def _jwks_client(jwks_url: str) -> jwt.PyJWKClient:
+    """One client per JWKS URL, so its key cache survives between requests.
+
+    The fetch itself is blocking ``urllib``; async callers run
+    ``decode_supabase_token`` in a worker thread.
+    """
+    return jwt.PyJWKClient(jwks_url, cache_keys=True, lifespan=600, timeout=10)
+
+
 def decode_supabase_token(token: str) -> UserContext:
     settings = get_settings()
     if not settings.supabase_url:
@@ -110,7 +121,7 @@ def decode_supabase_token(token: str) -> UserContext:
         algorithms = ["HS256"]
     else:
         jwks_url = f"{settings.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
-        key = jwt.PyJWKClient(jwks_url).get_signing_key_from_jwt(token).key
+        key = _jwks_client(jwks_url).get_signing_key_from_jwt(token).key
         algorithms = ["RS256", "ES256"]
     payload = jwt.decode(
         token,

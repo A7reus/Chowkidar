@@ -35,6 +35,9 @@ router = APIRouter(prefix="/warehouse", tags=["warehouse"])
 
 WarehouseDep = Annotated[AnalyticalWarehouse, Depends(get_warehouse)]
 
+# GET /audit is admin-only; the raw audit export (actor emails and actions for
+# every event) must not be a side door around that.
+ADMIN_ONLY_EXPORTS = frozenset({"audit_events"})
 _EXPORT_FILE = re.compile(
     r"^(?:" + "|".join(EXPORT_TABLES) + r")_\d{8}T\d{6}\d{6}Z\.(?:parquet|csv)$"
 )
@@ -164,15 +167,19 @@ async def export(
     payload: WarehouseExportIn,
     session: SessionDep,
     warehouse: WarehouseDep,
-    _user: AnalystUser,
+    user: AnalystUser,
 ) -> WarehouseExportOut:
+    if payload.table in ADMIN_ONLY_EXPORTS and user.role != Role.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Exporting the audit log requires the admin role.",
+        )
     await _sync(session, warehouse, force=payload.refresh)
     result = await run_in_threadpool(warehouse.export_table, payload.table, payload.format)
     return WarehouseExportOut(
         table=payload.table,
         format=payload.format,
         file_name=result.path.name,
-        path=str(result.path),
         row_count=result.row_count,
         size_bytes=result.size_bytes,
         exported_at=result.exported_at,
@@ -184,9 +191,13 @@ async def export(
 async def download_export(
     file_name: str,
     warehouse: WarehouseDep,
-    _user: AnalystUser,
+    user: AnalystUser,
 ) -> FileResponse:
     if not _EXPORT_FILE.match(file_name):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Export not found")
+    if file_name.startswith(tuple(f"{table}_" for table in ADMIN_ONLY_EXPORTS)) and (
+        user.role != Role.ADMIN
+    ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Export not found")
     path = warehouse.export_dir / file_name
     if not path.is_file():

@@ -37,7 +37,9 @@ AUTOMATION_ACTOR = UserContext(
 router = APIRouter(
     prefix="/internal",
     tags=["internal"],
-    dependencies=[Depends(require_internal_key)],
+    # The limiter runs first so failed key attempts are counted too; route-level
+    # limits would only run after the key check had already passed.
+    dependencies=[Depends(rate_limit("internal-key", "mutation")), Depends(require_internal_key)],
 )
 
 
@@ -77,6 +79,11 @@ async def internal_sync(slug: str, session: SessionDep) -> SourceSyncResponse:
     ).scalar_one_or_none()
     if source is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Source not found")
+    if source.connector_key == "upload":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Uploaded documents are added through the upload endpoint, not synced.",
+        )
     result = await sync_source(session, source, AUTOMATION_ACTOR)
     await session.commit()
     if result.mode == "live_failed":
