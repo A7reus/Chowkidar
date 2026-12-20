@@ -6,13 +6,11 @@ import * as React from "react";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/hooks";
 import {
+  followPipelineStream,
   initialLiveRunState,
   liveRunReducer,
-  streamPipelineRun,
-  type PipelineEvent,
 } from "@/lib/api/pipeline-stream";
 import type { AgentRun, PipelineRunResponse, PipelineRunStarted } from "@/lib/api/types";
-
 
 export type LiveRunOutcome = {
   status: "done" | "failed";
@@ -69,6 +67,9 @@ export function useLivePipelineRun(onFinished?: (outcome: LiveRunOutcome) => voi
       ["audit"],
       queryKeys.auditVerify,
       queryKeys.graph,
+      queryKeys.warehouseInsights,
+      queryKeys.sources,
+      ["signals"],
     ]) {
       void client.invalidateQueries({ queryKey: key });
     }
@@ -76,36 +77,20 @@ export function useLivePipelineRun(onFinished?: (outcome: LiveRunOutcome) => voi
 
   const follow = React.useCallback(
     async (runId: string, signal: AbortSignal): Promise<LiveRunOutcome> => {
-      let lastEventId: string | null = null;
-      let doneEvent: PipelineEvent | null = null;
-      for (let attempt = 0; attempt < MAX_STREAM_ATTEMPTS; attempt += 1) {
-        try {
-          const result = await streamPipelineRun(runId, {
-            signal,
-            lastEventId,
-            onEvent: (event) => {
-              if (event.type === "done") doneEvent = event;
-              dispatch({ kind: "event", event });
-            },
-          });
-          lastEventId = result.lastEventId;
-          const final = doneEvent as PipelineEvent | null;
-          if (result.ended === "done" && final) {
-            return {
-              status: final.status === "failed" ? "failed" : "done",
-              message: typeof final.message === "string" ? final.message : null,
-              errorCount: typeof final.error_count === "number" ? final.error_count : 0,
-              traceId: typeof final.trace_id === "string" ? final.trace_id : null,
-              transport: "stream",
-            };
-          }
-          // "unavailable" or an early close: no live history here.
-          break;
-        } catch (error) {
-          if (signal.aborted) throw error;
-          if (error instanceof ApiError && error.status >= 400 && error.status < 500) break;
-          await sleep(1000 * (attempt + 1), signal);
-        }
+      const final = await followPipelineStream(runId, {
+        signal,
+        maxAttempts: MAX_STREAM_ATTEMPTS,
+        backoff: (attempt) => sleep(1000 * (attempt + 1), signal),
+        onEvent: (event) => dispatch({ kind: "event", event }),
+      });
+      if (final) {
+        return {
+          status: final.status === "failed" ? "failed" : "done",
+          message: typeof final.message === "string" ? final.message : null,
+          errorCount: typeof final.error_count === "number" ? final.error_count : 0,
+          traceId: typeof final.trace_id === "string" ? final.trace_id : null,
+          transport: "stream",
+        };
       }
 
       dispatch({ kind: "polling" });
@@ -136,7 +121,8 @@ export function useLivePipelineRun(onFinished?: (outcome: LiveRunOutcome) => voi
         }
         await sleep(POLL_INTERVAL_MS, signal);
       }
-      throw new ApiError(0, "Timed out waiting for the pipeline run.");
+      // 408 maps to the translated errors.timeout message at display time.
+      throw new ApiError(408, "Timed out waiting for the pipeline run.");
     },
     [],
   );

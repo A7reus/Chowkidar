@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiDownload, apiFetch, ApiError } from "@/lib/api/client";
 import type {
@@ -18,7 +18,6 @@ import type {
   GraphData,
   GraphRAGResponse,
   Health,
-  PipelineRunResponse,
   Report,
   ReportFormat,
   ReportListResponse,
@@ -33,7 +32,6 @@ import type {
   SignalFilters,
   SignalListResponse,
   Source,
-  SourceHealth,
   SourceSyncResponse,
   Supplier,
   SupplierImportReport,
@@ -144,12 +142,21 @@ export function useUploadDocument() {
         body: form,
       });
     },
-    onSuccess: () => {
+    onSuccess: (_result, { runPipeline }) => {
       void client.invalidateQueries({ queryKey: queryKeys.sources });
       void client.invalidateQueries({ queryKey: queryKeys.dashboard });
       void client.invalidateQueries({ queryKey: ["signals"] });
       void client.invalidateQueries({ queryKey: ["risks"] });
       void client.invalidateQueries({ queryKey: ["audit"] });
+      void client.invalidateQueries({ queryKey: queryKeys.auditVerify });
+      if (runPipeline) {
+        // The pipeline ran on the upload: new risks can carry approvals,
+        // graph edges, a run record and warehouse figures.
+        void client.invalidateQueries({ queryKey: ["approvals"] });
+        void client.invalidateQueries({ queryKey: queryKeys.graph });
+        void client.invalidateQueries({ queryKey: queryKeys.pipelineRuns });
+        void client.invalidateQueries({ queryKey: queryKeys.warehouseInsights });
+      }
     },
   });
 }
@@ -335,32 +342,6 @@ export function useCreateAction(riskId: string) {
   });
 }
 
-export function useUpdateAction(riskId?: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (input: {
-      actionId: string;
-      body: {
-        status?:
-          | "draft"
-          | "pending_approval"
-          | "approved"
-          | "in_progress"
-          | "done"
-          | "rejected";
-        owner_role?: string;
-        due_date?: string | null;
-        description?: string;
-      };
-    }) =>
-      apiFetch<Action>(`/api/v1/actions/${input.actionId}`, {
-        method: "PATCH",
-        body: input.body,
-      }),
-    onSuccess: () => invalidateRiskViews(client, riskId),
-  });
-}
-
 export function useRequestApproval(riskId: string) {
   const client = useQueryClient();
   return useMutation({
@@ -429,6 +410,9 @@ export function useAudit(filters: AuditFilters, enabled = true) {
         },
       }),
     enabled,
+    // Keep the current rows while a new filter loads, so the page does not
+    // fall back to its skeleton (and unmount the filter inputs) on each keystroke.
+    placeholderData: keepPreviousData,
     ...queryOptions,
   });
 }
@@ -533,32 +517,6 @@ export function usePipelineRuns(enabled = true) {
     enabled,
     ...queryOptions,
   });
-}
-
-export function useRunPipeline() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { mode: "mock" | "live"; source_ids?: string[] }) =>
-      apiFetch<PipelineRunResponse>("/api/v1/pipeline/run", {
-        method: "POST",
-        body: { mode: input.mode, source_ids: input.source_ids ?? null },
-      }),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: queryKeys.dashboard });
-      void client.invalidateQueries({ queryKey: ["risks"] });
-      void client.invalidateQueries({ queryKey: queryKeys.approvals("pending") });
-      void client.invalidateQueries({ queryKey: ["approvals"] });
-      void client.invalidateQueries({ queryKey: queryKeys.pipelineRuns });
-      void client.invalidateQueries({ queryKey: ["audit"] });
-      void client.invalidateQueries({ queryKey: queryKeys.auditVerify });
-      void client.invalidateQueries({ queryKey: queryKeys.graph });
-    },
-  });
-}
-
-export function useSourceHealth(): SourceHealth[] {
-  const dashboard = useDashboard();
-  return dashboard.data?.source_health ?? [];
 }
 
 export function useWebhookStatus(enabled: boolean) {

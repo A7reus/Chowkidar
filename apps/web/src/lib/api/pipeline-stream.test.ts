@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   createSseParser,
+  followPipelineStream,
   initialLiveRunState,
   liveRunReducer,
   streamPipelineRun,
@@ -164,5 +165,51 @@ describe("streamPipelineRun", () => {
     const result = await streamPipelineRun("run-1", { fetchImpl, onEvent: () => undefined });
     expect(result.ended).toBe("closed");
     expect(result.lastEventId).toBe("1");
+  });
+});
+
+describe("followPipelineStream", () => {
+  const encoder = new TextEncoder();
+
+  it("reconnects with the last seen event id after a dropped connection", async () => {
+    const sent: (string | null)[] = [];
+    let call = 0;
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      sent.push(new Headers(init?.headers).get("Last-Event-ID"));
+      call += 1;
+      if (call === 1) {
+        // Two events arrive, then the connection drops before `done`.
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode(frame(1, "node_started", { node: "ingest" })));
+            controller.enqueue(encoder.encode(frame(2, "node_finished", { node: "ingest" })));
+          },
+          pull(controller) {
+            controller.error(new TypeError("network error"));
+          },
+        });
+        return new Response(body, { status: 200 });
+      }
+      return new Response(frame(3, "done", { status: "completed" }), { status: 200 });
+    }) as typeof fetch;
+
+    const seen: number[] = [];
+    const done = await followPipelineStream("run-1", {
+      fetchImpl,
+      onEvent: (event) => seen.push(event.seq),
+    });
+    expect(sent).toEqual([null, "2"]);
+    expect(seen).toEqual([1, 2, 3]);
+    expect(done?.type).toBe("done");
+  });
+
+  it("gives up on a 4xx so the caller can poll", async () => {
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls += 1;
+      return new Response("nope", { status: 404 });
+    }) as unknown as typeof fetch;
+    expect(await followPipelineStream("run-1", { fetchImpl, onEvent: () => undefined })).toBeNull();
+    expect(calls).toBe(1);
   });
 });

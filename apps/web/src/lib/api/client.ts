@@ -1,4 +1,4 @@
-import { getApiToken } from "./token";
+import { getApiToken, refreshApiToken, tokenNeedsRefresh } from "./token";
 
 export const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
@@ -10,12 +10,15 @@ type QueryValue = QueryPrimitive | QueryPrimitive[];
 export class ApiError extends Error {
   status: number;
   detail: unknown;
+  /** The API's own explanation (FastAPI `detail`), when it sent one. */
+  serverMessage: string | null;
 
   constructor(status: number, message: string, detail?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.detail = detail;
+    this.serverMessage = detailMessage(detail);
   }
 }
 
@@ -59,37 +62,55 @@ export interface ApiRequestInit extends Omit<RequestInit, "body"> {
   params?: Record<string, QueryValue>;
 }
 
-export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
-  const { body, params, headers, ...rest } = init;
-  const token = getApiToken();
-  const requestHeaders = new Headers(headers);
-  requestHeaders.set("Accept", "application/json");
-  if (token) requestHeaders.set("Authorization", `Bearer ${token}`);
-  if (body !== undefined && !(body instanceof FormData)) {
-    requestHeaders.set("Content-Type", "application/json");
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(buildUrl(path, params), {
-      ...rest,
-      headers: requestHeaders,
-      body:
-        body === undefined
-          ? undefined
-          : body instanceof FormData
-            ? body
-            : JSON.stringify(body),
-    });
-  } catch {
-    throw new ApiError(0, "Could not reach the Chowkidar API.");
-  }
-
-  const isAuthAttempt =
+function isAuthPath(path: string) {
+  return (
     path.startsWith("/api/v1/auth/login") ||
     path.startsWith("/api/v1/auth/refresh") ||
-    path.startsWith("/api/v1/auth/demo-login");
-  if (response.status === 401 && typeof window !== "undefined" && !isAuthAttempt) {
+    path.startsWith("/api/v1/auth/demo-login") ||
+    path.startsWith("/api/v1/auth/logout")
+  );
+}
+
+export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
+  const { body, params, headers, ...rest } = init;
+  const authAttempt = isAuthPath(path);
+  // Refresh an access token that is expired or about to expire before sending.
+  // Only await when needed: callers such as sign-out read the token
+  // synchronously before clearing the session.
+  if (!authAttempt && tokenNeedsRefresh()) await refreshApiToken();
+
+  const send = async () => {
+    const token = getApiToken();
+    const requestHeaders = new Headers(headers);
+    requestHeaders.set("Accept", "application/json");
+    if (token) requestHeaders.set("Authorization", `Bearer ${token}`);
+    if (body !== undefined && !(body instanceof FormData)) {
+      requestHeaders.set("Content-Type", "application/json");
+    }
+    try {
+      return await fetch(buildUrl(path, params), {
+        ...rest,
+        headers: requestHeaders,
+        body:
+          body === undefined
+            ? undefined
+            : body instanceof FormData
+              ? body
+              : JSON.stringify(body),
+      });
+    } catch {
+      throw new ApiError(0, "Could not reach the Chowkidar API.");
+    }
+  };
+
+  let response = await send();
+  // A token can still expire server-side (clock skew, revoked session):
+  // refresh once and retry the same request with the new token.
+  if (response.status === 401 && !authAttempt && getApiToken() && (await refreshApiToken())) {
+    response = await send();
+  }
+
+  if (response.status === 401 && typeof window !== "undefined" && !authAttempt) {
     window.dispatchEvent(new CustomEvent("chowkidar:unauthorized"));
   }
 
@@ -125,6 +146,7 @@ export interface DownloadedFile {
 }
 
 export async function apiDownload(path: string, fallbackFilename = "report"): Promise<DownloadedFile> {
+  if (tokenNeedsRefresh()) await refreshApiToken();
   const token = getApiToken();
   const headers = new Headers();
   if (token) headers.set("Authorization", `Bearer ${token}`);

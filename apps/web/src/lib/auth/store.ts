@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 
 import { apiFetch } from "@/lib/api/client";
-import { setApiToken } from "@/lib/api/token";
+import { setApiToken, setTokenRefresher } from "@/lib/api/token";
 import type { Role, TokenResponse, User } from "@/lib/api/types";
 
 const noopStorage: StateStorage = {
@@ -35,7 +35,7 @@ function applySession(
   set: (partial: Partial<AuthState>) => void,
   response: TokenResponse,
 ) {
-  setApiToken(response.access_token);
+  setApiToken(response.access_token, response.expires_at ?? null);
   set({
     token: response.access_token,
     refreshToken: response.refresh_token ?? null,
@@ -136,13 +136,17 @@ export const useAuthStore = create<AuthState>()(
         user: state.user,
       }),
       onRehydrateStorage: () => (state) => {
-        setApiToken(state?.token ?? null);
+        setApiToken(state?.token ?? null, state?.expiresAt ?? null);
         state?.setHydrated(true);
         void state?.refreshIfNeeded();
       },
     },
   ),
 );
+
+// apiFetch refreshes an expiring token before a request, and retries once
+// after a 401, through this hook into the store.
+setTokenRefresher(() => useAuthStore.getState().refresh());
 
 export function usePermissions() {
   const role = useAuthStore((state) => state.user?.role);
