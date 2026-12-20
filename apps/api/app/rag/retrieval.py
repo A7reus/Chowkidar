@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 
 from sqlalchemy import desc, func, select
@@ -27,7 +28,8 @@ async def search_evidence(
         return []
 
     service = get_embedding_service()
-    query_embedding = service.embed_query(query)
+    # Synchronous embedding/reranking runs in a worker thread (see chunking).
+    query_embedding = await asyncio.to_thread(service.embed_query, query)
     vector_distance = EvidenceChunk.embedding.cosine_distance(query_embedding).label("distance")
     vector_stmt = (
         select(EvidenceChunk, vector_distance)
@@ -61,7 +63,8 @@ async def search_evidence(
         return []
 
     rerank_candidates = ordered[: max(limit * 3, limit)]
-    reranked = service.rerank(
+    reranked = await asyncio.to_thread(
+        service.rerank,
         query,
         [chunk.content for chunk in rerank_candidates],
         top_k=limit,

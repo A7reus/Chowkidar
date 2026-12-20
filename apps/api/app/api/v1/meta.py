@@ -14,30 +14,34 @@ router = APIRouter(prefix="/meta", tags=["meta"])
 async def meta() -> dict:
     settings = get_settings()
     live_capable = settings.live_connectors_enabled
+    # These three pages are read by the web scraper, which returns labelled
+    # sample bulletins when a page cannot be read; the Sources page shows the
+    # mode of the latest sync.
+    scraper_mode = settings.data_mode if live_capable else "fixture"
     streams = [
         {
             "key": "bd_bank",
             "name": "Bangladesh Bank",
             "role": "primary",
             "jurisdiction": "BD",
-            "connector": "fixture",
-            "mode": "fixture",
+            "connector": "web_scraper",
+            "mode": scraper_mode,
         },
         {
             "key": "eu_eurlex",
             "name": "EUR-Lex",
             "role": "primary",
             "jurisdiction": "EU",
-            "connector": "fixture",
-            "mode": "fixture",
+            "connector": "web_scraper",
+            "mode": scraper_mode,
         },
         {
             "key": "us_uflpa",
             "name": "DHS UFLPA Entity List",
             "role": "supporting",
             "jurisdiction": "US",
-            "connector": "fixture",
-            "mode": "fixture",
+            "connector": "web_scraper",
+            "mode": scraper_mode,
         },
         {
             "key": "gdelt",
@@ -82,7 +86,7 @@ async def meta() -> dict:
         ],
         "streams": streams,
         "capabilities": [
-            "Live GDELT, Federal Register and RSS/Atom feed ingestion with fixture fallback",
+            "Live GDELT, Federal Register, RSS/Atom and web-scraped regulatory pages with labelled fixture fallback",
             "Supplier-registry import (CSV/XLSX) and document upload (PDF/TXT/MD/HTML)",
             "Evidence-first risk extraction and scoring",
             "Conditional LangGraph evidence-repair loop",

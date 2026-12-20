@@ -564,7 +564,7 @@
     "step2Title": "Fetch & normalize",
     "step2Body": "Web portals, GDELT, the US Federal Register and RSS/Atom feeds have live connectors. Hybrid mode falls back to fixture replay and labels the run Fallback. Uploaded PDF, TXT, Markdown and HTML documents become signals too.",
     "step3Title": "Parse & chunk",
-    "step3Body": "Connector text is normalized, chunked with source context, and embedded for citation retrieval. Docling is optional.",
+    "step3Body": "Connector text is normalized, chunked with source context, and embedded for citation retrieval. Uploaded PDFs need a text layer (no OCR).",
     "step4Title": "Agent pipeline",
     "step4Body": "LangGraph extracts, maps, scores, drafts remediation, verifies, and runs one bounded evidence-repair loop when needed.",
     "healthTitle": "Source health policy",

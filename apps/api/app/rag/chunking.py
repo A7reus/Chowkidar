@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -81,7 +82,10 @@ def split_text(text: str, max_chars: int = 1200, overlap: int = 150) -> list[str
         while start < len(cleaned):
             end = min(start + max_chars, len(cleaned))
             chunks.append(cleaned[start:end].strip())
-            start = max(end - overlap, end)
+            if end >= len(cleaned):
+                break
+            # Step back by the overlap, but always move forward.
+            start = max(end - overlap, start + 1)
         return [chunk for chunk in chunks if chunk]
 
 
@@ -267,7 +271,11 @@ async def abuild_signal_chunks(
     """
     from app.rag.contextual import generate_chunk_contexts
 
-    pieces, strategy = plan_chunks(title=title, raw_text=raw_text, section_path=section_path)
+    # Embedding calls are synchronous (and network-bound in EMBEDDING_MODE=api);
+    # run them in a worker thread so ingestion does not stall the event loop.
+    pieces, strategy = await asyncio.to_thread(
+        plan_chunks, title=title, raw_text=raw_text, section_path=section_path
+    )
     if contextual:
         contexts, context_meta = await generate_chunk_contexts(
             title=title, raw_text=raw_text, pieces=[piece for _path, piece in pieces]
@@ -276,7 +284,8 @@ async def abuild_signal_chunks(
         # Callers opt out for short, high-volume items (feed entries) so one
         # sync cannot spend the free-tier model quota on chunk contexts.
         contexts, context_meta = None, {"contextual": "template", "contextual_fallback": "skipped"}
-    return _assemble(
+    return await asyncio.to_thread(
+        _assemble,
         title=title,
         jurisdiction=jurisdiction,
         citation_url=citation_url,

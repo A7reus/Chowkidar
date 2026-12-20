@@ -202,7 +202,7 @@ Pilot with an RMG exporter and a compliance reviewer; monitor hosted provider re
 - Reports use Postgres on the hosted API, with private Supabase Storage as an optional adapter. Local `/tmp` reports are not durable.
 - Rate limits are process-local; browser tokens are in local storage rather than HttpOnly cookies. The Supabase database password is weak but is accepted for this zero-real-user pilot; it is not a submission blocker and must be rotated before any real-user deployment.
 - Netlify is primary; the Vercel secondary fallback has DNS variability on some networks. Use the documented edge-IP workaround or a custom domain if the fallback is needed.
-- BGE-M3, Docling, RAGAS, Phoenix, Neo4j, n8n, webhooks, Ollama and llama.cpp are optional and not on the hosted pilot path. llama.cpp has no recorded benchmark yet.
+- BGE-M3, RAGAS, Neo4j, n8n, webhooks, Ollama and llama.cpp are optional and not on the hosted pilot path. llama.cpp has no recorded benchmark yet. Docling and Phoenix are not wired in.
 - Live pipeline progress (SSE) uses an in-process event bus and is correct only with a single API instance.
 - Golden set is small and synthetic (13 cases, `golden-set-v2`). No real exporter data or accuracy benchmark. No customer interviews, LOIs, design partners, or revenue; the validation evidence log is at zero.
 - No legal/compliance advisor reviewed the content. No legal advice is provided; every finding is a reviewable signal.

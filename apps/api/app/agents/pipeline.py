@@ -674,20 +674,9 @@ class PipelineRunner:
                     row.status = "not_applicable"
             decisions.append({"signal_id": signal["id"], "title": signal["title"], **metadata})
         await self.session.flush()
-        dismissed = sum(1 for item in decisions if not item["relevant"])
-        if dismissed:
-            await record_audit(
-                self.session,
-                actor=self.actor,
-                action="pipeline.triage",
-                entity_type="pipeline",
-                entity_id=state.get("trace_id") or "pipeline",
-                payload={
-                    "screened": len(decisions),
-                    "not_applicable": dismissed,
-                    "trace_id": state.get("trace_id"),
-                },
-            )
+        # The pipeline.triage audit entry is written in _persist: record_audit
+        # holds the audit-chain lock until commit, and writing it here would
+        # block every other audited write through the LLM stages of the run.
         return {"signals": signals, "triage": decisions, "errors": errors}
 
     async def _live_triage(
@@ -1131,6 +1120,19 @@ class PipelineRunner:
                 1 for item in state.get("triage", []) if not item.get("relevant", True)
             ),
         }
+        if counts["not_applicable"]:
+            await record_audit(
+                self.session,
+                actor=self.actor,
+                action="pipeline.triage",
+                entity_type="pipeline",
+                entity_id=state.get("trace_id") or "pipeline",
+                payload={
+                    "screened": counts["screened"],
+                    "not_applicable": counts["not_applicable"],
+                    "trace_id": state.get("trace_id"),
+                },
+            )
         await record_audit(
             self.session,
             actor=self.actor,
